@@ -1,0 +1,1742 @@
+
+# Acciora — Implementation Roadmap and Progress Tracker
+
+## 1. Purpose
+
+This document defines:
+
+- Implementation sequence.
+- Requirement-level tasks.
+- Dependencies.
+- Acceptance criteria.
+- Verification checkpoints.
+- Progress tracking.
+- Blocker management.
+- Deployment readiness.
+- Final evaluation readiness.
+
+This is the primary execution document for development agents.
+
+Read AGENTS.md before selecting or implementing any task.
+
+Do not treat this document as a replacement for detailed specifications.
+
+---
+
+## 2. Project Identity
+
+| Property | Value |
+|---|---|
+| Application | Acciora |
+| Domain | Real-time food delivery orchestration |
+| Architecture | Modular monolith |
+| Backend | Java 25 and Spring Boot |
+| Frontend | React and TypeScript |
+| Database | PostgreSQL |
+| Location and messaging | Redis |
+| Tracking | Server-Sent Events |
+| AI integration | Spring AI |
+| Development methodology | Requirement-level TDD |
+| Repository | Single monorepo |
+| Development agent | OpenAI Codex |
+| Current phase | Initialization |
+| Implementation status | Not started |
+
+Update status only when supported by actual repository evidence.
+
+---
+
+## 3. Implementation Strategy
+
+### 3.1 Resource Allocation
+
+| Workstream | Approximate effort |
+|---|---|
+| Backend implementation | 70% |
+| Dedicated testing and simulation | 15% |
+| Frontend implementation | 10% |
+| Deployment and documentation | 5% |
+
+Testing remains integrated into every development task.
+
+The dedicated testing allocation covers cross-module verification, simulator execution, concurrency stress testing, and final acceptance.
+
+These percentages are planning guidelines, not fixed time budgets.
+
+### 3.2 Priority Definitions
+
+| Priority | Meaning |
+|---|---|
+| P0 | Mandatory functionality or essential engineering |
+| P1 | Valuable enhancement after mandatory correctness |
+| P2 | Optional improvement if sufficient time remains |
+
+Do not begin P2 work while mandatory functionality remains incomplete.
+
+### 3.3 Status Definitions
+
+| Status | Meaning |
+|---|---|
+| TODO | Not started |
+| IN_PROGRESS | Currently being implemented |
+| BLOCKED | Cannot proceed due to identified dependency or issue |
+| VERIFIED | Local acceptance and verification completed |
+| DONE | Verified, committed, pushed, and applicable CI passed |
+| DEFERRED | Explicitly postponed optional work |
+
+A task is not DONE merely because application code exists.
+
+### 3.4 Task Selection
+
+The agent must:
+
+1. Read the current execution pointer.
+2. Verify task dependencies.
+3. Read only relevant specification sections.
+4. Inspect affected source files and tests.
+5. Identify acceptance criteria.
+6. Implement and verify the selected task.
+7. Update this document.
+8. Commit and push the verified requirement.
+9. Confirm applicable CI results.
+10. Select the next eligible task.
+
+Do not repeatedly reread completed task descriptions.
+
+---
+
+## 4. Current Execution Pointer
+
+| Field | Value |
+|---|---|
+| Active task | None |
+| Next task | ACC-001 |
+| Current milestone | Foundation |
+| Last verified task | None |
+| Last confirmed commit | Not recorded |
+| CI status | Not configured |
+| Deployment status | Not deployed |
+| Active blocker | Docker container execution verification pending |
+| Owner decision pending | Exact dependency compatibility verification |
+
+Update this section when meaningful progress occurs.
+
+Do not create additional commits solely to update a CI result after every push.
+
+Record such metadata during the next meaningful requirement-level update.
+
+---
+
+## 5. Specification Reading Matrix
+
+| Task category | Required reference |
+|---|---|
+| Initialization | ENGINEERING.md |
+| Authentication | REQUIREMENTS.md, API_CONTRACT.md |
+| Database | ARCHITECTURE.md, ENGINEERING.md |
+| Orders | REQUIREMENTS.md, API_CONTRACT.md |
+| Payments | API_CONTRACT.md, REQUIREMENTS.md |
+| Rider location | ARCHITECTURE.md, API_CONTRACT.md |
+| Dispatch | REQUIREMENTS.md, ARCHITECTURE.md |
+| Offer acceptance | ARCHITECTURE.md, API_CONTRACT.md |
+| Tracking | ARCHITECTURE.md, API_CONTRACT.md |
+| AI support | REQUIREMENTS.md, ARCHITECTURE.md |
+| Evaluation hooks | API_CONTRACT.md |
+| Frontend | FRONTEND.md, relevant API sections |
+| Testing | Relevant TESTING.md scenarios |
+| Deployment | ENGINEERING.md, README.md |
+
+AGENTS.md applies to every task.
+
+Read specific sections instead of entire files when sufficient.
+
+---
+
+## 6. Milestone Dependency Graph
+
+```mermaid
+flowchart TD
+    A[Foundation] --> B[Authentication and Actors]
+    B --> C[Order Creation and Lifecycle]
+    C --> D[Payment Verification]
+    B --> E[Rider Location]
+    C --> F[Dispatch Infrastructure]
+    D --> F
+    E --> F
+    F --> G[Offer Acceptance and Capacity]
+    G --> H[Tracking and ETA]
+    H --> I[AI Support and Operations]
+    B --> J[Evaluation Hooks]
+    G --> K[Concurrency Verification]
+    J --> L[Simulator]
+    K --> L
+    I --> M[Backend Acceptance]
+    L --> M
+    M --> N[Frontend Integration]
+    N --> O[Deployment]
+    O --> P[Final Evaluation]
+    P --> Q[Optional Enhancements]
+```
+
+Independent backend tasks may be reordered when dependencies permit.
+
+Do not change business requirements merely to simplify sequencing.
+
+---
+
+## 7. Requirement Traceability
+
+| Original requirement | Implementation tasks |
+|---|---|
+| M1 — Authentication and validation | ACC-004 to ACC-007 |
+| M2 — Order lifecycle and idempotency | ACC-008 to ACC-011 |
+| M3 — Rider location and offline detection | ACC-014 to ACC-016 |
+| M4 — Asynchronous dispatch and offers | ACC-017 to ACC-023 |
+| M5 — Real-time tracking and ETA | ACC-024 to ACC-027 |
+| M6 — Signed idempotent payments | ACC-012 to ACC-013 |
+| M7 — AI support and delay classification | ACC-028 to ACC-031 |
+| G1 — Dispatch race tests | ACC-033 |
+| G2 — Simulator | ACC-034 to ACC-035 |
+| Evaluation compatibility | ACC-032, ACC-036 |
+| Frontend integration | ACC-037 to ACC-042 |
+| Deployment and submission | ACC-043 to ACC-045 |
+
+The original problem statement remains authoritative.
+
+Supporting engineering tasks do not replace mandatory requirements.
+
+---
+
+## 8. Milestone A — Foundation
+
+Objective: Establish a reproducible development environment and verified application baseline.
+
+### ACC-001 — Environment and Compatibility Verification
+
+Priority: P0
+Dependencies: None
+Status: TODO
+
+Scope:
+
+- Verify Java and JAVA_HOME.
+- Verify Node.js and npm.
+- Verify Git.
+- Verify Docker Engine and container execution.
+- Verify selected dependency versions.
+- Verify Maven Wrapper compatibility.
+- Confirm AI provider model availability.
+
+Acceptance:
+
+- Java 25 compiler works.
+- Docker can execute a container.
+- Selected backend dependencies resolve.
+- Selected frontend dependencies resolve.
+- No unresolved major compatibility conflict remains.
+
+Evidence: Actual command output and selected dependency versions.
+
+### ACC-002 — Repository and Backend Initialization
+
+Priority: P0
+Dependencies: ACC-001
+Status: TODO
+
+Scope:
+
+- Initialize or inspect Git repository.
+- Configure remote.
+- Create Spring Boot backend.
+- Configure Maven Wrapper.
+- Establish package structure.
+- Configure runtime profiles.
+- Configure centralized application properties.
+- Create health endpoint.
+- Configure basic test execution.
+
+Acceptance:
+
+- Backend compiles.
+- Application starts.
+- Health endpoint responds.
+- Initial automated tests pass.
+- No secrets are committed.
+
+### ACC-003 — Infrastructure and Quality Baseline
+
+Priority: P0
+Dependencies: ACC-002
+Status: TODO
+
+Scope:
+
+- Docker Compose for PostgreSQL and Redis.
+- Flyway initialization.
+- Testcontainers setup.
+- JaCoCo configuration.
+- Maven Surefire and Failsafe configuration.
+- Basic GitHub Actions backend job.
+- Environment examples and Git exclusions.
+
+Acceptance:
+
+- Real PostgreSQL and Redis start.
+- Flyway executes successfully.
+- Integration tests use isolated infrastructure.
+- Maven verify executes configured quality checks.
+- CI workflow is valid.
+
+Milestone gate: Reproducible application startup and real integration testing.
+
+---
+
+## 9. Milestone B — Authentication and Actors
+
+Objective: Establish secure identities, roles, resource ownership, and consistent errors.
+
+### ACC-004 — User and Actor Persistence
+
+Priority: P0
+Dependencies: ACC-003
+Status: TODO
+
+Scope:
+
+- User persistence.
+- Customer profiles.
+- Restaurant profiles.
+- Rider profiles.
+- Role enumeration.
+- Unique identity constraints.
+- Required Flyway migrations.
+
+Acceptance:
+
+- Valid actors persist correctly.
+- Invalid relationships are rejected.
+- Duplicate identities are prevented.
+- Rider capacity constraints are enforced.
+
+### ACC-005 — Registration and Login
+
+Priority: P0
+Dependencies: ACC-004
+Status: TODO
+
+Scope:
+
+- Customer registration.
+- Password hashing.
+- Email normalization.
+- Login verification.
+- JWT issuance.
+- Current-user endpoint.
+
+Acceptance:
+
+- Valid credentials authenticate.
+- Invalid credentials are rejected.
+- Passwords are securely hashed.
+- Public privileged registration is prevented.
+- JWT claims identify the correct actor.
+
+### ACC-006 — Authorization and Ownership
+
+Priority: P0
+Dependencies: ACC-005
+Status: TODO
+
+Scope:
+
+- Spring Security configuration.
+- JWT validation.
+- Role restrictions.
+- Actor identity resolution.
+- Resource ownership enforcement.
+- Authentication failure handling.
+
+Acceptance:
+
+- Missing and invalid tokens are rejected.
+- Expired tokens are rejected.
+- Insufficient roles are rejected.
+- Cross-actor access is prevented.
+
+### ACC-007 — Validation and Error Infrastructure
+
+Priority: P0
+Dependencies: ACC-006
+Status: TODO
+
+Scope:
+
+- Bean Validation.
+- Centralized exception handling.
+- Structured error responses.
+- Correlation identifiers.
+- Security error integration.
+- Basic OpenAPI configuration.
+
+Acceptance:
+
+- Invalid requests return consistent errors.
+- Business conflicts are distinguishable.
+- Internal stack traces are not exposed.
+- Authentication errors follow the API contract.
+
+Milestone gate: M1 verified.
+
+---
+
+## 10. Milestone C — Orders and Lifecycle
+
+Objective: Establish durable order management and legal lifecycle transitions.
+
+### ACC-008 — Restaurant Discovery and Order Persistence
+
+Priority: P0
+Dependencies: ACC-007
+Status: TODO
+
+Scope:
+
+- Restaurant discovery endpoints.
+- Order entity and repository.
+- Order status enumeration.
+- Payment state.
+- Order history persistence.
+- Required indexes and constraints.
+
+Acceptance:
+
+- Available restaurants are discoverable.
+- Orders preserve immutable monetary values.
+- Required relationships are enforced.
+- Order history supports lifecycle auditing.
+
+### ACC-009 — Idempotent Order Creation
+
+Priority: P0
+Dependencies: ACC-008
+Status: TODO
+
+Scope:
+
+- POST /api/orders.
+- Idempotency-Key validation.
+- Durable request fingerprint.
+- Original response replay.
+- Concurrent duplicate protection.
+- Initial order history.
+
+Acceptance:
+
+- Valid order begins in PLACED state.
+- Equivalent retries return the original result.
+- Conflicting payloads are rejected.
+- Concurrent requests create one order.
+- Mandatory response fields remain compatible.
+
+### ACC-010 — Order Retrieval and Authorization
+
+Priority: P0
+Dependencies: ACC-009
+Status: TODO
+
+Scope:
+
+- GET /api/orders/{id}.
+- Role-scoped order listing.
+- Pagination.
+- Response mapping.
+- Ownership checks.
+
+Acceptance:
+
+- Authorized actors retrieve permitted orders.
+- Unauthorized access is rejected.
+- Required id, status, and total fields are present.
+- Collection responses are bounded.
+
+### ACC-011 — Order Lifecycle and Cancellation
+
+Priority: P0
+Dependencies: ACC-010
+Status: TODO
+
+Scope:
+
+- Transition policy.
+- POST /api/orders/{id}/status.
+- Transition history.
+- Payment prerequisite.
+- Assignment prerequisite.
+- Approved cancellation rules.
+- Transactional state changes.
+
+Acceptance:
+
+- Legal transitions succeed.
+- Illegal transitions fail.
+- Terminal states cannot reopen.
+- Unauthorized actors cannot change state.
+- Repeated requests do not duplicate side effects.
+
+Assignment-dependent lifecycle tests must be completed when dispatch becomes available.
+
+Milestone gate: M2 core behavior verified; cross-module lifecycle verification remains tracked.
+
+---
+
+## 11. Milestone D — Payment Verification
+
+### ACC-012 — Signed Webhook Verification
+
+Priority: P0
+Dependencies: ACC-011
+Status: TODO
+
+Scope:
+
+- Raw request body handling.
+- X-Signature parsing.
+- HMAC-SHA256 verification.
+- Timestamp tolerance.
+- Constant-time comparison.
+- Environment-based secret configuration.
+
+Acceptance:
+
+- Valid evaluator signatures are accepted.
+- Invalid signatures are rejected.
+- Modified bodies are rejected.
+- Expired signatures are rejected.
+- Verification uses original request bytes.
+
+### ACC-013 — Durable Payment Processing
+
+Priority: P0
+Dependencies: ACC-012
+Status: TODO
+
+Scope:
+
+- Payment persistence.
+- External event idempotency.
+- Exact monetary amount validation.
+- Payment state transition.
+- Duplicate event protection.
+- Late payment handling.
+- Concurrent webhook tests.
+
+Acceptance:
+
+- Correct payment confirms the order payment state.
+- Duplicate events do not create duplicate payments.
+- Incorrect amounts are rejected.
+- Unpaid orders cannot be accepted.
+- Payment does not automatically accept the order.
+
+Milestone gate: M6 verified.
+
+---
+
+## 12. Milestone E — Rider Location and Availability
+
+### ACC-014 — Redis Location Infrastructure
+
+Priority: P0
+Dependencies: ACC-003, ACC-004
+Status: TODO
+
+Scope:
+
+- Redis GEO storage.
+- Rider location metadata.
+- Atomic freshness updates.
+- Location sequence handling.
+- Redis namespace configuration.
+
+Acceptance:
+
+- Coordinates are stored and retrieved correctly.
+- Nearby rider queries work.
+- Stale updates cannot overwrite newer state.
+- Partial location updates are prevented.
+
+### ACC-015 — Rider Location and Availability APIs
+
+Priority: P0
+Dependencies: ACC-006, ACC-014
+Status: TODO
+
+Scope:
+
+- POST rider location.
+- Rider profile endpoint.
+- Availability update endpoint.
+- Coordinate validation.
+- Ownership enforcement.
+
+Acceptance:
+
+- Authorized riders submit valid locations.
+- Invalid coordinates are rejected.
+- Unrelated actors cannot modify rider state.
+- Location updates preserve availability preference.
+- Redis failures return controlled errors.
+
+### ACC-016 — Offline Detection and Candidate Eligibility
+
+Priority: P0
+Dependencies: ACC-015
+Status: TODO
+
+Scope:
+
+- 60-second freshness policy.
+- Offline detection.
+- Stale GEO cleanup.
+- Candidate eligibility checks.
+- Freshness restoration.
+
+Acceptance:
+
+- Stale riders are excluded.
+- Fresh updates restore online status.
+- Cleanup cannot remove newly refreshed state.
+- Online and availability states remain distinct.
+
+Milestone gate: M3 verified.
+
+---
+
+## 13. Milestone F — Asynchronous Dispatch
+
+Objective: Implement durable background dispatch without compromising HTTP responsiveness.
+
+### ACC-017 — Dispatch Persistence and Transactional Outbox
+
+Priority: P0
+Dependencies: ACC-011, ACC-013
+Status: TODO
+
+Scope:
+
+- Dispatch job persistence.
+- Offer persistence.
+- Assignment persistence.
+- Outbox event persistence.
+- Unique assignment constraints.
+- Required indexes.
+
+Acceptance:
+
+- Required state changes and outbox events commit atomically.
+- Duplicate active assignments are rejected.
+- Failed transactions leave no partial dispatch state.
+
+### ACC-018 — Redis Stream Publishing and Consumption
+
+Priority: P0
+Dependencies: ACC-017
+Status: TODO
+
+Scope:
+
+- Outbox publisher.
+- Redis Streams.
+- Consumer group.
+- Message acknowledgment.
+- Pending-message recovery.
+- Duplicate-safe processing.
+
+Acceptance:
+
+- Dispatch messages are delivered asynchronously.
+- Unacknowledged work remains recoverable.
+- Duplicate messages do not create duplicate effects.
+- HTTP order requests do not execute dispatch processing.
+
+### ACC-019 — Dispatch Worker and Job Recovery
+
+Priority: P0
+Dependencies: ACC-018
+Status: TODO
+
+Scope:
+
+- Background worker.
+- Durable job claims.
+- Processing leases.
+- Bounded retries.
+- Stale-worker protection.
+- Restart recovery.
+
+Acceptance:
+
+- Workers process eligible jobs.
+- Competing workers cannot corrupt job state.
+- Expired leases are recoverable.
+- Stale workers cannot overwrite newer results.
+
+### ACC-020 — Candidate Selection and Offer Creation
+
+Priority: P0
+Dependencies: ACC-016, ACC-019
+Status: TODO
+
+Scope:
+
+- Nearby rider discovery.
+- Distance ordering.
+- Eligibility filtering.
+- Capacity checks.
+- Offer creation.
+- Deterministic tie-breaking.
+- No-candidate retry behavior.
+
+Acceptance:
+
+- Nearest eligible rider is selected.
+- Offline and unavailable riders are excluded.
+- Capacity constraints are respected.
+- Duplicate actionable offers are prevented.
+
+### ACC-021 — Offer Retrieval and Expiration
+
+Priority: P0
+Dependencies: ACC-020
+Status: TODO
+
+Scope:
+
+- GET rider offers.
+- Mandatory evaluator response.
+- 30-second expiration.
+- Expiration processing.
+- Redispatch to next eligible rider.
+
+Acceptance:
+
+- Only actionable offers are returned.
+- Expired offers are excluded.
+- Expiration triggers another eligible attempt.
+- Duplicate expiration effects are prevented.
+
+### ACC-022 — Atomic Offer Acceptance
+
+Priority: P0
+Dependencies: ACC-021
+Status: TODO
+
+Scope:
+
+- Offer acceptance endpoint.
+- Canonical database lock ordering.
+- Final expiration validation.
+- Assignment uniqueness.
+- Rider capacity enforcement.
+- Idempotent successful acceptance.
+
+Acceptance:
+
+- Valid offers create assignments.
+- Late acceptance is rejected.
+- Competing accepts cannot double-assign orders.
+- Rider capacity cannot be exceeded.
+- Successful replays do not create duplicate assignments.
+
+### ACC-023 — Assignment Lifecycle and Capacity Release
+
+Priority: P0
+Dependencies: ACC-022
+Status: TODO
+
+Scope:
+
+- Rider assignment retrieval.
+- Pickup authorization.
+- Delivery completion.
+- Eligible cancellation.
+- Atomic capacity release.
+- Assignment termination history.
+
+Acceptance:
+
+- Only assigned riders perform permitted transitions.
+- Delivery releases capacity.
+- Eligible cancellation releases capacity.
+- Repeated termination cannot release capacity twice.
+- Terminal orders retain no invalid active assignments.
+
+Milestone gate: M4 verified, including assignment-dependent M2 behavior.
+
+---
+
+## 14. Milestone G — Real-Time Tracking
+
+### ACC-024 — Tracking Event Infrastructure
+
+Priority: P0
+Dependencies: ACC-023
+Status: TODO
+
+Scope:
+
+- Order status notifications.
+- Assignment notifications.
+- Rider location notifications.
+- Payment notifications.
+- Redis Pub/Sub integration.
+
+Acceptance:
+
+- Events originate from actual state changes.
+- Uncommitted business state is not published as final.
+- Events are associated with correct orders.
+
+### ACC-025 — Authenticated SSE Tracking
+
+Priority: P0
+Dependencies: ACC-024
+Status: TODO
+
+Scope:
+
+- GET order tracking.
+- Resource authorization.
+- Initial snapshot.
+- Live event delivery.
+- Heartbeats.
+- Connection cleanup.
+- Reconnection behavior.
+
+Acceptance:
+
+- Authorized clients receive current state.
+- Unauthorized subscriptions are rejected.
+- Live updates are delivered.
+- Disconnected subscriptions are cleaned up.
+- Terminal orders stop unnecessary streaming.
+
+### ACC-026 — ETA Calculation
+
+Priority: P0
+Dependencies: ACC-016, ACC-023
+Status: TODO
+
+Scope:
+
+- Haversine distance calculation.
+- Configured road-distance approximation.
+- Preparation estimate.
+- Pickup and delivery stages.
+- Missing and stale location handling.
+
+Acceptance:
+
+- ETA reflects the current lifecycle stage.
+- Invalid or missing location produces controlled results.
+- Completed orders have no remaining delivery duration.
+- Estimates are not presented as guaranteed arrival times.
+
+### ACC-027 — Tracking Reliability and Ordering
+
+Priority: P0
+Dependencies: ACC-025, ACC-026
+Status: TODO
+
+Scope:
+
+- Order version handling.
+- Location sequence handling.
+- Snapshot reconciliation.
+- Offline rider notifications.
+- Bounded subscriber resources.
+- Authentication expiration handling.
+
+Acceptance:
+
+- Older events cannot regress current state.
+- Reconnection restores authoritative state.
+- Slow subscribers cannot exhaust unbounded resources.
+- Cross-order data leakage is prevented.
+
+Milestone gate: M5 verified.
+
+---
+
+## 15. Milestone H — AI Support and Operations
+
+### ACC-028 — Deterministic Delay Classification
+
+Priority: P0
+Dependencies: ACC-023, ACC-026
+Status: TODO
+
+Scope:
+
+- Delay thresholds.
+- Order lifecycle evidence.
+- Dispatch delay evidence.
+- Rider freshness evidence.
+- Deterministic reason precedence.
+
+Acceptance:
+
+- Supported delay categories are classified correctly.
+- Identical inputs produce consistent classifications.
+- Missing evidence does not produce fabricated causes.
+
+### ACC-029 — Authorized AI Tools
+
+Priority: P0
+Dependencies: ACC-028
+Status: TODO
+
+Scope:
+
+- Order information tool.
+- Payment status tool.
+- Dispatch status tool.
+- Rider tracking tool.
+- ETA tool.
+- Delay classification tool.
+- Administrative delayed-order tool.
+
+Acceptance:
+
+- Tools retrieve actual application data.
+- Every tool enforces authorization.
+- Model-generated identity values cannot override authenticated identity.
+
+### ACC-030 — Spring AI Support Integration
+
+Priority: P0
+Dependencies: ACC-029
+Status: TODO
+
+Scope:
+
+- AI provider configuration.
+- Model integration.
+- Tool calling.
+- Support request validation.
+- Bounded execution.
+- Fallback handling.
+- POST /api/support/ask.
+
+Acceptance:
+
+- Real provider executes authorized tools.
+- Order-specific answers use factual data.
+- Prompt injection cannot bypass authorization.
+- Provider failures are explicitly identified.
+- Genuine live tool calling is demonstrated.
+
+### ACC-031 — Administrative Operations APIs
+
+Priority: P0
+Dependencies: ACC-028, ACC-029
+Status: TODO
+
+Scope:
+
+- Operational overview.
+- Order filtering.
+- Delayed-order listing.
+- Actual dispatch and rider metrics.
+- Administrative authorization.
+
+Acceptance:
+
+- Operational metrics reflect actual state.
+- Delay results match deterministic classification.
+- Unauthorized access is rejected.
+
+Milestone gate: M7 verified.
+
+---
+
+## 16. Milestone I — Evaluation and Backend Acceptance
+
+### ACC-032 — Evaluation Actor Generation
+
+Priority: P0
+Dependencies: ACC-006, ACC-015
+Status: TODO
+
+Scope:
+
+- Environment-controlled evaluation endpoint.
+- Bulk actor provisioning.
+- Valid JWT generation.
+- Requested rider capacity.
+- Nearby restaurant coordinates.
+- Exact mandatory response structure.
+
+Acceptance:
+
+- Endpoint is disabled by default.
+- Evaluation configuration enables it.
+- Requested actor counts are created.
+- Returned tokens work with ordinary APIs.
+- Required response fields match the evaluator contract.
+
+This task may be completed earlier to support integration testing.
+
+### ACC-033 — Dispatch Concurrency and Recovery Verification
+
+Priority: P0
+Dependencies: ACC-023
+Status: TODO
+
+Scope:
+
+- Real PostgreSQL race tests.
+- Capacity contention.
+- Expiration races.
+- Cancellation races.
+- Duplicate message recovery.
+- Worker restart recovery.
+- Database integrity assertions.
+
+Acceptance:
+
+- Zero double assignments.
+- Zero capacity violations.
+- Zero assignment counter inconsistencies.
+- No invalid terminal assignments.
+- Required recovery scenarios pass.
+
+Mandatory requirement: G1.
+
+### ACC-034 — Mandatory Simulator
+
+Priority: P0
+Dependencies: ACC-027, ACC-032, ACC-033
+Status: TODO
+
+Scope:
+
+- Configurable simulator.
+- Actor provisioning.
+- Signed payment events.
+- Order generation.
+- Rider heartbeat updates.
+- Offer polling and acceptance.
+- Delivery completion.
+- Result reporting.
+
+Acceptance:
+
+- 200 orders and 100 riders are exercised.
+- Actual HTTP endpoints are used.
+- Results include latency and integrity metrics.
+- No fabricated success is reported.
+
+Mandatory requirement: G2.
+
+### ACC-035 — Evaluation Workload Verification
+
+Priority: P0
+Dependencies: ACC-034
+Status: TODO
+
+Scope:
+
+- 300 orders.
+- 100 riders.
+- Two-minute submission window.
+- Concurrent offer acceptance.
+- Capacity recycling.
+- Backlog measurement.
+- Integrity verification.
+
+Acceptance:
+
+- Required workload is executed.
+- Double assignments remain zero.
+- Capacity violations remain zero.
+- Unexpected errors are reported.
+- Actual completion and backlog are recorded.
+
+Do not assume 300 simultaneous assignments are possible with total capacity 200.
+
+### ACC-036 — Backend Contract and Regression Gate
+
+Priority: P0
+Dependencies: ACC-030, ACC-031, ACC-033, ACC-035
+Status: TODO
+
+Scope:
+
+- Full backend regression suite.
+- Mandatory API contract tests.
+- Security tests.
+- Coverage verification.
+- OpenAPI documentation.
+- Dependency review.
+- CI verification.
+
+Acceptance:
+
+- Mandatory backend requirements pass.
+- Required coverage thresholds are satisfied.
+- Critical concurrency tests pass.
+- Evaluator payloads remain compatible.
+- Backend CI passes.
+
+Milestone gate: Backend ready for final frontend integration.
+
+---
+
+## 17. Milestone J — Frontend
+
+### ACC-037 — Frontend Foundation and Authentication
+
+Priority: P0
+Dependencies: ACC-001, ACC-007
+Status: TODO
+
+Scope:
+
+- React and TypeScript initialization.
+- Tailwind CSS.
+- Shared layout.
+- Light and dark themes.
+- HTTP client.
+- Authentication context.
+- Protected routing.
+
+Acceptance:
+
+- Frontend builds.
+- Actual backend authentication works.
+- Role navigation is correct.
+- Logout clears protected state.
+- Theme switching works.
+
+### ACC-038 — Customer and Restaurant Workflows
+
+Priority: P0
+Dependencies: ACC-013, ACC-037
+Status: TODO
+
+Scope:
+
+- Restaurant discovery.
+- Order creation.
+- Order history.
+- Order details.
+- Restaurant dashboard.
+- Legal lifecycle actions.
+
+Acceptance:
+
+- Customer creates actual orders.
+- Idempotent retries preserve request identity.
+- Restaurant sees its own orders.
+- Unpaid orders cannot be accepted.
+- Lifecycle conflicts are handled.
+
+### ACC-039 — Rider Workflows
+
+Priority: P0
+Dependencies: ACC-023, ACC-037
+Status: TODO
+
+Scope:
+
+- Rider dashboard.
+- Availability controls.
+- Location submission.
+- Offer polling.
+- Offer countdown.
+- Offer acceptance.
+- Pickup and delivery actions.
+
+Acceptance:
+
+- Actual rider locations are submitted.
+- Offers originate from backend dispatch.
+- Capacity reflects backend state.
+- Expired and conflicting offers are handled.
+
+### ACC-040 — Live Tracking Interface
+
+Priority: P0
+Dependencies: ACC-027, ACC-038, ACC-039
+Status: TODO
+
+Scope:
+
+- Authenticated SSE client.
+- Tracking map.
+- Rider marker.
+- Order timeline.
+- ETA display.
+- Connection indicators.
+- Reconnection handling.
+
+Acceptance:
+
+- Actual status and location events are rendered.
+- Stale information is identified.
+- Reconnection restores state.
+- Terminal tracking stops correctly.
+
+### ACC-041 — AI Support and Administrative Dashboard
+
+Priority: P0
+Dependencies: ACC-031, ACC-037
+Status: TODO
+
+Scope:
+
+- Customer AI support.
+- Administrative AI support.
+- Operational metrics.
+- Delayed-order table.
+- AI fallback presentation.
+
+Acceptance:
+
+- Real AI support responses are displayed.
+- Operational metrics use actual data.
+- Fallback responses are clearly identified.
+- Administrative access is protected.
+
+### ACC-042 — Frontend Quality and End-to-End Verification
+
+Priority: P0
+Dependencies: ACC-038, ACC-039, ACC-040, ACC-041
+Status: TODO
+
+Scope:
+
+- Component tests.
+- Critical browser workflows.
+- Responsive refinement.
+- Accessibility checks.
+- TypeScript verification.
+- ESLint.
+- Coverage verification.
+- Production build.
+- Frontend CI.
+
+Acceptance:
+
+- Critical end-to-end workflows pass.
+- Frontend coverage target is satisfied.
+- Both themes remain usable.
+- Production build succeeds.
+- Frontend CI passes.
+
+Milestone gate: Complete integrated application.
+
+---
+
+## 18. Milestone K — Deployment and Submission
+
+### ACC-043 — Deployment Preparation
+
+Priority: P0
+Dependencies: ACC-036, ACC-042
+Status: TODO
+
+Scope:
+
+- Backend Dockerfile.
+- Production frontend configuration.
+- Environment examples.
+- Database migration verification.
+- Hosting provider compatibility.
+- Managed Redis compatibility.
+- Secret configuration.
+
+Acceptance:
+
+- Production artifacts build.
+- Deployment configuration is reproducible.
+- No credentials are committed.
+- Hosting supports required Redis and SSE behavior.
+
+### ACC-044 — Live Deployment
+
+Priority: P0
+Dependencies: ACC-043
+Status: TODO
+
+Scope:
+
+- Provision PostgreSQL.
+- Provision Redis.
+- Deploy backend.
+- Configure evaluation mode.
+- Configure payment webhook secret.
+- Configure AI provider.
+- Deploy frontend.
+- Configure CORS.
+
+Acceptance:
+
+- Backend is publicly accessible.
+- Frontend is publicly accessible.
+- /docs is accessible.
+- Database migrations succeed.
+- Evaluation actor generation works.
+- Background dispatch remains operational.
+- Real AI provider is accessible.
+
+### ACC-045 — Final Evaluation and Submission Readiness
+
+Priority: P0
+Dependencies: ACC-044
+Status: TODO
+
+Scope:
+
+- Deployed smoke tests.
+- Deployed evaluator workload.
+- Final integrity verification.
+- README completion.
+- Architecture walkthrough.
+- Concurrency explanation.
+- Known limitation documentation.
+- Repository visibility verification.
+
+Acceptance:
+
+- Mandatory deployed workflows pass.
+- Required evaluator endpoints are accessible.
+- Zero integrity violations are observed.
+- Genuine AI tool calling is demonstrated.
+- Repository is publicly accessible when required.
+- Submission instructions are complete.
+
+Milestone gate: Mandatory project submission ready.
+
+---
+
+## 19. Optional Bonus Requirements
+
+Begin only after mandatory correctness is established.
+
+### ACC-046 — Route-Compatible Order Batching
+
+Priority: P1
+Dependencies: ACC-023, ACC-036
+Status: TODO
+
+Scope:
+
+- Identify route-compatible orders.
+- Respect rider capacity.
+- Rank compatible delivery combinations.
+- Preserve assignment uniqueness.
+- Verify batching under contention.
+
+Acceptance:
+
+- Two compatible orders can share a rider.
+- Capacity is never exceeded.
+- Route compatibility is measurable.
+- Mandatory dispatch behavior remains correct.
+
+### ACC-047 — Surge-Aware Dispatch
+
+Priority: P1
+Dependencies: ACC-020, ACC-036
+Status: TODO
+
+Scope:
+
+- Detect demand and supply imbalance.
+- Introduce deterministic surge-aware ranking.
+- Preserve eligibility constraints.
+- Measure impact through simulator.
+
+Acceptance:
+
+- Ranking responds to actual operational demand.
+- No ineligible rider receives an assignment.
+- Mandatory dispatch behavior remains compatible.
+
+### ACC-048 — Rate Limiting
+
+Priority: P1
+Dependencies: ACC-007, ACC-036
+Status: TODO
+
+Scope:
+
+- Authentication request limits.
+- AI request limits.
+- Actor-aware API limits.
+- Appropriate HTTP 429 responses.
+
+Acceptance:
+
+- Abusive traffic is restricted.
+- Normal five-second location updates remain functional.
+- Evaluation workloads are not incorrectly throttled.
+
+### ACC-049 — Enhanced Operational Visualization
+
+Priority: P2
+Dependencies: ACC-042
+Status: TODO
+
+Scope:
+
+- Dispatch backlog visualization.
+- Rider utilization.
+- Delay distribution.
+- Actual operational charts.
+
+Acceptance:
+
+- Visualizations use real data.
+- Mandatory workflows remain unaffected.
+
+Optional tasks must be explicitly marked DEFERRED if time is insufficient.
+
+---
+
+## 20. Master Task Register
+
+This register is the authoritative status summary.
+
+Update it together with the current execution pointer.
+
+| Task | Description | Priority | Status |
+|---|---|---|---|
+| ACC-001 | Environment verification | P0 | TODO |
+| ACC-002 | Backend initialization | P0 | TODO |
+| ACC-003 | Infrastructure and quality | P0 | TODO |
+| ACC-004 | Actor persistence | P0 | TODO |
+| ACC-005 | Registration and login | P0 | TODO |
+| ACC-006 | Authorization | P0 | TODO |
+| ACC-007 | Validation and errors | P0 | TODO |
+| ACC-008 | Order persistence | P0 | TODO |
+| ACC-009 | Idempotent creation | P0 | TODO |
+| ACC-010 | Order retrieval | P0 | TODO |
+| ACC-011 | Order lifecycle | P0 | TODO |
+| ACC-012 | Webhook signatures | P0 | TODO |
+| ACC-013 | Payment processing | P0 | TODO |
+| ACC-014 | Redis location | P0 | TODO |
+| ACC-015 | Rider APIs | P0 | TODO |
+| ACC-016 | Offline detection | P0 | TODO |
+| ACC-017 | Dispatch persistence | P0 | TODO |
+| ACC-018 | Stream messaging | P0 | TODO |
+| ACC-019 | Dispatch workers | P0 | TODO |
+| ACC-020 | Candidate selection | P0 | TODO |
+| ACC-021 | Offer expiration | P0 | TODO |
+| ACC-022 | Offer acceptance | P0 | TODO |
+| ACC-023 | Assignment lifecycle | P0 | TODO |
+| ACC-024 | Tracking events | P0 | TODO |
+| ACC-025 | SSE tracking | P0 | TODO |
+| ACC-026 | ETA calculation | P0 | TODO |
+| ACC-027 | Tracking reliability | P0 | TODO |
+| ACC-028 | Delay classification | P0 | TODO |
+| ACC-029 | AI tools | P0 | TODO |
+| ACC-030 | Spring AI integration | P0 | TODO |
+| ACC-031 | Operations APIs | P0 | TODO |
+| ACC-032 | Evaluation actors | P0 | TODO |
+| ACC-033 | Concurrency verification | P0 | TODO |
+| ACC-034 | Mandatory simulator | P0 | TODO |
+| ACC-035 | Evaluation workload | P0 | TODO |
+| ACC-036 | Backend acceptance | P0 | TODO |
+| ACC-037 | Frontend foundation | P0 | TODO |
+| ACC-038 | Customer and restaurant | P0 | TODO |
+| ACC-039 | Rider interface | P0 | TODO |
+| ACC-040 | Tracking interface | P0 | TODO |
+| ACC-041 | AI and administration | P0 | TODO |
+| ACC-042 | Frontend acceptance | P0 | TODO |
+| ACC-043 | Deployment preparation | P0 | TODO |
+| ACC-044 | Live deployment | P0 | TODO |
+| ACC-045 | Final evaluation | P0 | TODO |
+| ACC-046 | Order batching | P1 | TODO |
+| ACC-047 | Surge-aware dispatch | P1 | TODO |
+| ACC-048 | Rate limiting | P1 | TODO |
+| ACC-049 | Operational visualization | P2 | TODO |
+
+Do not maintain a second independent task register elsewhere.
+
+Task descriptions establish scope; this table establishes current status.
+
+---
+
+## 21. Requirement-Level Git Workflow
+
+Each completed task or coherent requirement group should produce one meaningful commit.
+
+A task may contain multiple test-writing and implementation iterations.
+
+Do not commit after each RED, GREEN, or REFACTOR stage.
+
+Example:
+
+```text
+ACC-022: Atomic Offer Acceptance
+
+RED:
+  Write tests for valid acceptance.
+  Write tests for duplicate acceptance.
+  Write tests for expired acceptance.
+  Write tests for capacity contention.
+
+GREEN:
+  Implement transactional acceptance.
+  Implement locking and constraints.
+  Resolve failing scenarios.
+
+REFACTOR:
+  Improve service boundaries.
+  Remove duplicated validation.
+  Preserve transaction correctness.
+
+VERIFY:
+  Run unit tests.
+  Run integration tests.
+  Run concurrency tests.
+  Run relevant regression checks.
+
+COMMIT:
+  feat(dispatch): enforce atomic rider offer acceptance
+
+PUSH:
+  Push the verified requirement.
+```
+
+Related tasks may share one commit when they form an inseparable verified requirement.
+
+Do not combine unrelated features into a large unreviewable commit.
+
+---
+
+## 22. Progress Evidence
+
+Maintain concise records for completed requirements.
+
+Template:
+
+```text
+Task: ACC-XXX
+Status: VERIFIED / DONE
+Implementation: Short description
+TDD: RED confirmed; GREEN passed; refactor verified
+Tests: Actual passed/failed/skipped counts
+Integration: Actual result or N/A
+Concurrency: Actual result or N/A
+Coverage: Actual measurement when applicable
+Commit: Confirmed SHA when available
+Push/CI: Actual result
+Outstanding issues: None or specific issue
+```
+
+Do not paste complete test logs into this document.
+
+Keep generated test reports as build artifacts.
+
+For older completed tasks, retain concise evidence rather than expanding PLAN.md indefinitely.
+
+Do not create separate daily progress documents.
+
+### Completed Task Evidence
+
+No implementation tasks have been verified yet.
+
+---
+
+## 23. Blocker Register
+
+| ID | Blocker or verification item | Affected task | Status |
+|---|---|---|---|
+| B-001 | Docker hello-world result not confirmed | ACC-001 | OPEN |
+| B-002 | Exact dependency compatibility not verified | ACC-001 | OPEN |
+| B-003 | Live AI model and credentials not verified | ACC-030 | OPEN |
+| B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
+| B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN |
+
+An OPEN verification item does not automatically block unrelated tasks.
+
+When a blocker is resolved, record:
+
+- Resolution.
+- Actual verification evidence.
+- Affected tasks.
+- Remaining limitations.
+
+Do not fabricate a resolution.
+
+---
+
+## 24. Decision Register
+
+Record only significant decisions not already documented in an authoritative specification.
+
+| ID | Decision | Status |
+|---|---|---|
+| D-001 | Spring Boot backend instead of FastAPI | Approved |
+| D-002 | Java 25 baseline | Approved |
+| D-003 | Backend-first implementation | Approved |
+| D-004 | Requirement-level TDD commits | Approved |
+| D-005 | Light and dark frontend themes | Approved |
+| D-006 | Modular monolith with PostgreSQL and Redis | Selected |
+| D-007 | SSE for tracking | Selected |
+| D-008 | Hosting provider selections | Provisional |
+| D-009 | Exact dependency versions | Pending verification |
+| D-010 | Performance latency targets | Provisional |
+
+Do not interpret a provisional decision as a verified implementation result.
+
+Material changes require owner approval.
+
+---
+
+## 25. Risk Register
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Concurrent assignment races | Critical | Database locks, constraints, race tests |
+| Capacity counter inconsistency | Critical | Atomic updates and integrity checks |
+| Expired offer acceptance | Critical | Revalidate time after lock acquisition |
+| Duplicate payment events | High | Durable event idempotency |
+| Worker interruption | High | Durable jobs, leases, recovery |
+| Redis location loss | High | Freshness recovery and controlled failure |
+| SSE proxy limitations | High | Deployed streaming verification |
+| AI provider failure | Medium | Bounded execution and explicit fallback |
+| Free-tier hosting sleep | High | Verify worker availability and hosting limits |
+| Dependency incompatibility | High | Initialization compatibility gate |
+| Excessive frontend scope | Medium | Backend-first feature prioritization |
+| Documentation duplication | Medium | Authoritative ownership and targeted reading |
+| Excessive Git commits | Low | Requirement-level commit boundaries |
+
+Review risks when they become relevant.
+
+Do not create speculative mitigation infrastructure without a demonstrated need.
+
+---
+
+## 26. Final Acceptance Checklist
+
+### Mandatory Functionality
+
+- [ ] M1: Authentication, authorization and validation.
+- [ ] M2: Order lifecycle and idempotency.
+- [ ] M3: Rider location and offline detection.
+- [ ] M4: Asynchronous dispatch and atomic assignment.
+- [ ] M5: Real-time tracking and ETA.
+- [ ] M6: Signed idempotent payments.
+- [ ] M7: Genuine AI support and delay classification.
+- [ ] G1: Dispatch race integration tests.
+- [ ] G2: Mandatory simulator.
+
+### Engineering
+
+- [ ] Required PostgreSQL constraints verified.
+- [ ] Required Redis behavior verified.
+- [ ] Worker recovery verified.
+- [ ] Zero double assignments.
+- [ ] Zero capacity violations.
+- [ ] Zero assignment counter inconsistencies.
+- [ ] Backend coverage gates pass.
+- [ ] Frontend coverage gate passes.
+- [ ] CI passes.
+- [ ] No committed secrets.
+
+### Evaluation
+
+- [ ] Exact evaluation actor endpoint works.
+- [ ] Exact actor response fields are preserved.
+- [ ] Mandatory offers endpoint works.
+- [ ] Required order response fields are preserved.
+- [ ] Evaluator webhook signature works.
+- [ ] 200-order simulator executed.
+- [ ] 300-order evaluation workload executed.
+- [ ] Actual results documented.
+
+### Deployment
+
+- [ ] Backend publicly accessible.
+- [ ] Frontend publicly accessible.
+- [ ] OpenAPI /docs accessible.
+- [ ] Evaluation mode correctly configured.
+- [ ] Background workers operational.
+- [ ] Live SSE verified.
+- [ ] Live AI tool calling verified.
+- [ ] Deployed smoke tests pass.
+
+### Submission
+
+- [ ] README reflects actual implementation.
+- [ ] Repository visibility meets submission requirements.
+- [ ] Setup instructions verified.
+- [ ] Known limitations documented.
+- [ ] Demonstration workflow verified.
+- [ ] Architecture explanation prepared.
+- [ ] Concurrency explanation prepared.
+- [ ] Final verified changes pushed.
+
+Check an item only when executable or directly observable evidence exists.
+
+---
+
+## 27. Final Demonstration Sequence
+
+Recommended demonstration:
+
+1. Show application architecture.
+2. Generate or authenticate actors.
+3. Start rider location updates.
+4. Create an order.
+5. Replay the same idempotency key.
+6. Confirm payment through signed webhook.
+7. Accept the order as restaurant.
+8. Show asynchronous dispatch.
+9. Show rider offer and expiration.
+10. Demonstrate concurrent acceptance protection.
+11. Accept a valid offer.
+12. Display live customer tracking.
+13. Complete pickup and delivery.
+14. Show capacity release.
+15. Ask AI support about actual order state.
+16. Show operational delay classification.
+17. Present simulator and concurrency results.
+18. Explain known limitations.
+
+Do not manually fabricate database state to make the demonstration succeed.
+
+---
+
+## 28. Agent Completion Directive
+
+For every selected task:
+
+- Implement only the approved scope.
+- Preserve existing working functionality.
+- Use relevant specifications.
+- Write and execute meaningful tests.
+- Complete the requirement-level TDD cycle.
+- Verify applicable quality gates.
+- Update the task register.
+- Update the execution pointer.
+- Commit and push verified changes.
+- Report blockers accurately.
+
+Do not stop unnecessarily between routine implementation steps.
+
+Stop and request guidance when:
+
+- A material business rule is unresolved.
+- Mandatory evaluator compatibility is uncertain.
+- A destructive operation is required.
+- Paid infrastructure requires approval.
+- Credentials or permissions are unavailable.
+- A major architectural change becomes necessary.
+
+Do not claim project completion while mandatory acceptance gates remain unresolved.
