@@ -3,6 +3,7 @@ package com.acciora.order;
 import com.acciora.auth.domain.Role;
 import com.acciora.auth.domain.User;
 import com.acciora.auth.persistence.UserRepository;
+import com.acciora.customer.persistence.CustomerRepository;
 import com.acciora.order.domain.Order;
 import com.acciora.order.domain.OrderStatus;
 import com.acciora.order.persistence.OrderRepository;
@@ -20,7 +21,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -49,15 +53,23 @@ class OrderApiIT extends IntegrationTestSupport {
 	private OrderStatusHistoryRepository historyRepository;
 
 	@Autowired
+	private CustomerRepository customerRepository;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	private Restaurant restaurant;
 
 	private String customerToken;
 
+	private UUID customerId;
+
 	@BeforeEach
 	void setUp() throws Exception {
 		customerToken = registerAndLogin("order-customer@example.com");
+		customerId = customerRepository
+				.findByUserId(userRepository.findByEmail("order-customer@example.com").orElseThrow().getId())
+				.orElseThrow().getId();
 		User restaurantUser = userRepository.save(new User("order-kitchen@example.com", "hash", Role.RESTAURANT, true));
 		restaurant = restaurantRepository.save(new Restaurant(restaurantUser, "Order Kitchen", 21.1458, 79.0882,
 				"Kitchen Address"));
@@ -80,8 +92,10 @@ class OrderApiIT extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.pickup.lat").value(21.1458))
 				.andExpect(jsonPath("$.delivery.lat").value(21.1502));
 
-		assertEquals(1, orderRepository.count());
-		Order order = orderRepository.findAll().getFirst();
+		assertEquals(1, orderRepository.countByCustomerId(customerId));
+		Order order = orderRepository.findAll().stream()
+				.filter(candidate -> candidate.getCustomer().getId().equals(customerId))
+				.findFirst().orElseThrow();
 		var history = historyRepository.findAllByOrderIdOrderByOccurredAtAsc(order.getId());
 		assertEquals(1, history.size());
 		assertEquals(OrderStatus.PLACED, history.get(0).getNewStatus());
@@ -102,7 +116,7 @@ class OrderApiIT extends IntegrationTestSupport {
 				.andReturn().getResponse().getContentAsString();
 
 		assertEquals(firstId, JsonPath.read(replayBody, "$.id"));
-		assertEquals(1, orderRepository.count());
+		assertEquals(1, orderRepository.countByCustomerId(customerId));
 	}
 
 	@Test
@@ -117,22 +131,24 @@ class OrderApiIT extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_CONFLICT"));
 
-		assertEquals(1, orderRepository.count());
+		assertEquals(1, orderRepository.countByCustomerId(customerId));
 	}
 
 	@Test
 	void shouldKeepIndependentKeyScopesPerCustomer() throws Exception {
-		createOrder("shared-key", validPayload("100.00"));
+		String firstId = createOrder("shared-key", validPayload("100.00"));
 		String otherToken = registerAndLogin("other-customer@example.com");
 
-		mockMvc.perform(post("/api/orders")
+		String otherBody = mockMvc.perform(post("/api/orders")
 						.header("Authorization", "Bearer " + otherToken)
 						.header("Idempotency-Key", "shared-key")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(validPayload("100.00")))
-				.andExpect(status().isCreated());
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
 
-		assertEquals(2, orderRepository.count());
+		assertNotEquals(firstId, JsonPath.read(otherBody, "$.id"));
+		assertEquals(1, orderRepository.countByCustomerId(customerId));
 	}
 
 	@Test
