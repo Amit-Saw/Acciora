@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-017 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-018 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-018 |
+| Next task | ACC-019 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-017 |
-| Last confirmed commit | c885841 (ACC-016; remote CI passed) |
+| Last verified task | ACC-018 |
+| Last confirmed commit | 89f370e (ACC-017; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -800,7 +800,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-017
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -817,6 +817,16 @@ Acceptance:
 - Unacknowledged work remains recoverable.
 - Duplicate messages do not create duplicate effects.
 - HTTP order requests do not execute dispatch processing.
+
+Verification (2026-12-22):
+
+- Outbox publisher claims bounded batches with a lease, publishes DISPATCH_REQUESTED events to the Redis Stream (other events to Pub/Sub), and marks success in short follow-up statements; expired leases are reclaimed and failed publications stay PENDING with backoff and recorded error.
+- Dispatch stream consumer creates its group idempotently, reads as a unique consumer, acknowledges only after the handler succeeds, and reclaims pending messages from dead consumers via XCLAIM.
+- Duplicate delivery was exercised with an idempotent handler: the same event delivered twice produced one effect.
+- Order HTTP requests only persist durable outbox intent; stream processing runs in scheduled consumers, never inside the request.
+- Tests: `OutboxPublisherIT` 4, `DispatchStreamConsumerIT` 4, `OutboxPublisherTest` 3, `DispatchStreamConsumerTest` 1. Full verify: 208 unit/MockMvc cases and 136 integration tests passed; coverage gates passed.
+- Development note: publisher/consumer plumbing was written together with its tests in one cycle; failures found (BUSYGROUP cause chain, XCLAIM signature, duplicate-delivery expectation) were corrected before this checkpoint.
+- The production DispatchMessageHandler (rider selection, job claim) remains ACC-019/020.
 
 ### ACC-019 — Dispatch Worker and Job Recovery
 
@@ -1590,7 +1600,7 @@ Update it together with the current execution pointer.
 | ACC-015 | Rider APIs | P0 | VERIFIED |
 | ACC-016 | Offline detection | P0 | VERIFIED |
 | ACC-017 | Dispatch persistence | P0 | VERIFIED |
-| ACC-018 | Stream messaging | P0 | TODO |
+| ACC-018 | Stream messaging | P0 | VERIFIED |
 | ACC-019 | Dispatch workers | P0 | TODO |
 | ACC-020 | Candidate selection | P0 | TODO |
 | ACC-021 | Offer expiration | P0 | TODO |
@@ -1929,6 +1939,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-017 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Outbox publishing and workers remain ACC-018/019
+```
+
+```text
+Task: ACC-018
+Status: VERIFIED
+Implementation: Transactional outbox publisher and Redis Streams consumer with group, ack and pending recovery.
+TDD: Tests developed with the plumbing; failures corrected (BUSYGROUP cause chain, XCLAIM signature, duplicate-delivery expectation)
+Tests: Unit 208 passed overall (3 OutboxPublisherTest, 1 DispatchStreamConsumerTest); Integration 136 passed (4 OutboxPublisherIT, 4 DispatchStreamConsumerIT)
+Integration: Real Redis 8.2 and PostgreSQL 17 via Testcontainers
+Concurrency: At-least-once delivery verified; idempotent handler produced one effect for duplicate delivery
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-018 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Production dispatch handler remains ACC-019/020
 ```
 
 ---

@@ -25,6 +25,10 @@ public abstract class IntegrationTestSupport {
 	static void registerProperties(DynamicPropertyRegistry registry) {
 		registry.add("acciora.jwt.secret", () -> TEST_JWT_SECRET);
 		registry.add("acciora.payment-webhook.secret", () -> TEST_WEBHOOK_SECRET);
+		// Keep scheduled workers out of tests: each scenario drives its component explicitly.
+		registry.add("acciora.outbox.poll-interval-ms", () -> "3600000");
+		registry.add("acciora.dispatch.consume-interval-ms", () -> "3600000");
+		registry.add("acciora.rider-location.cleanup-interval-ms", () -> "3600000");
 	}
 
 }

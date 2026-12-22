@@ -159,6 +159,27 @@ class OrderApiIT extends IntegrationTestSupport {
 						.content(validPayload("100.00")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+		mockMvc.perform(post("/api/orders")
+						.header("Authorization", "Bearer " + customerToken)
+						.header("Idempotency-Key", "   ")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(validPayload("100.00")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+	}
+
+	@Test
+	void shouldCreateOrderWithoutOptionalDeliveryAddress() throws Exception {
+		mockMvc.perform(post("/api/orders")
+						.header("Authorization", "Bearer " + customerToken)
+						.header("Idempotency-Key", "key-no-address")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"restaurant_id":"%s","total":75.00,"delivery_lat":21.1502,"delivery_lng":79.0921}
+								""".formatted(restaurant.getId())))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.delivery.address").isEmpty());
 	}
 
 	@Test

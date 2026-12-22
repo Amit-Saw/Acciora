@@ -52,8 +52,7 @@ class PaymentSignatureVerifierTest {
 
 	static Stream<String> malformedHeaders() {
 		String signature = NODE_SIGNATURE;
-		return Stream.of(null, "", " ", "v1=" + signature, "t=" + NOW, "t=,v1=" + signature,
-				"t=abc,v1=" + signature, "t=-1,v1=" + signature, "t=+1797935400,v1=" + signature,
+		return Stream.of(null, "", " ", "v1=" + signature, "t=" + NOW, "t=,v1=" + signature,				"t=abc,v1=" + signature, "t=-1,v1=" + signature, "t=+1797935400,v1=" + signature,
 				"t=9223372036854775808,v1=" + signature, "t=" + NOW + ",v1=gg" + signature.substring(2),
 				"t=" + NOW + ",v1=aa", "t=" + NOW + ",v1=" + signature + "aa",
 				"t=" + NOW + ",t=" + NOW + ",v1=" + signature,

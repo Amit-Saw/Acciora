@@ -140,4 +140,23 @@ class PaymentWebhookIT extends PaymentTestSupport {
 		send(usd).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PAYMENT_AMOUNT_MISMATCH"));
 		assertEquals("PENDING", state("payment_status"));
 	}
+
+	@Test
+	void shouldAcceptExplicitMatchingCurrency() throws Exception {
+		String inr = payload().replace("\"amount\":450.00", "\"amount\":450.00,\"currency\":\"inr\"");
+		send(inr).andExpect(status().isOk()).andExpect(jsonPath("$.payment_status").value("PAID"));
+		assertEquals("PAID", state("payment_status"));
+	}
+
+	@Test
+	void shouldRejectSignedEventsMissingRequiredPaymentFields() throws Exception {
+		for (String body : new String[] {
+				"{\"id\":\"" + prefix + "-no-data\",\"type\":\"payment.succeeded\"}",
+				"{\"id\":\"" + prefix + "-no-order\",\"type\":\"payment.succeeded\",\"data\":{\"amount\":450.00}}",
+				"{\"id\":\"" + prefix + "-no-amount\",\"type\":\"payment.succeeded\",\"data\":{\"order_id\":\""
+						+ orderId + "\"}}"}) {
+			send(body).andExpect(status().isBadRequest());
+		}
+		assertEquals(0, count("payments"));
+	}
 }

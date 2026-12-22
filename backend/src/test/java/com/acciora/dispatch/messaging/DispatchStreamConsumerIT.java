@@ -1,0 +1,171 @@
+package com.acciora.dispatch.messaging;
+
+import com.acciora.infrastructure.messaging.OutboxProperties;
+import com.acciora.testsupport.IntegrationTestSupport;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.connection.stream.StreamRecords;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.time.Duration;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@Import(DispatchStreamConsumerIT.HandlerConfiguration.class)
+class DispatchStreamConsumerIT extends IntegrationTestSupport {
+
+	@Autowired private DispatchStreamConsumer consumer;
+	@Autowired private StringRedisTemplate redis;
+	@Autowired private OutboxProperties properties;
+	@Autowired private RecordingHandler handler;
+
+	@BeforeEach
+	void setUp() {
+		redis.delete(properties.streamKey());
+		handler.reset();
+	}
+
+	@Test
+	void shouldAcknowledgeProcessedMessage() {
+		UUID eventId = addMessage();
+
+		consumer.poll();
+
+		assertEquals(1, handler.attempts());
+		assertEquals(Set.of(eventId), handler.effects());
+		assertEquals(0, pending());
+	}
+
+	@Test
+	void shouldKeepFailedMessagePendingAndRecoverAfterClaim() {
+		addMessage();
+		handler.failOnce();
+
+		consumer.poll();
+
+		assertEquals(1, handler.attempts());
+		assertEquals(1, pending());
+
+		int recovered = consumer.recoverPending(Duration.ZERO);
+
+		assertEquals(1, recovered);
+		assertEquals(2, handler.attempts());
+		assertEquals(0, pending());
+	}
+
+	@Test
+	void shouldNotDuplicateEffectsForRedeliveredMessages() {
+		UUID eventId = addMessage();
+		addMessage(eventId);
+		handler.failOnce();
+
+		consumer.poll();
+		assertEquals(1, pending(), "the failed delivery stays pending while the second is acknowledged");
+
+		consumer.recoverPending(Duration.ZERO);
+
+		assertEquals(3, handler.attempts(), "two deliveries plus one recovery");
+		assertEquals(Set.of(eventId), handler.effects(), "idempotent handler produced one effect");
+		assertEquals(0, pending());
+	}
+
+	@Test
+	void shouldDoNothingWhenStreamIsEmpty() {
+		consumer.ensureGroup();
+		assertEquals(0, consumer.recoverPending(Duration.ZERO));
+		consumer.poll();
+	}
+
+	@Test
+	void shouldNotRecoverWithoutPendingMessages() {
+		addMessage();
+		consumer.poll();
+
+		assertEquals(0, consumer.recoverPending(Duration.ZERO));
+	}
+
+	@Test
+	void shouldLeaveMalformedMessagesPending() {
+		redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey())
+				.ofMap(Map.of("event_type", "DISPATCH_REQUESTED")));
+		redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey())
+				.ofMap(Map.of("event_id", "not-a-uuid", "event_type", "DISPATCH_REQUESTED",
+						"aggregate_id", UUID.randomUUID().toString())));
+
+		consumer.poll();
+
+		assertEquals(0, handler.attempts());
+		assertEquals(2, pending());
+	}
+
+	private UUID addMessage() {
+		UUID eventId = UUID.randomUUID();
+		return addMessage(eventId);
+	}
+
+	private UUID addMessage(UUID eventId) {
+		redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(Map.of(
+				"event_id", eventId.toString(), "event_type", "DISPATCH_REQUESTED",
+				"aggregate_id", UUID.randomUUID().toString(), "payload", "{}")));
+		return eventId;
+	}
+
+	private long pending() {
+		var summary = redis.opsForStream().pending(properties.streamKey(), DispatchStreamConsumer.GROUP);
+		return (summary == null) ? 0 : summary.getTotalPendingMessages();
+	}
+
+	static class RecordingHandler implements DispatchMessageHandler {
+
+		private final Set<UUID> effects = new HashSet<>();
+
+		private int attempts;
+
+		private int failuresToInject;
+
+		@Override
+		public void handle(DispatchMessage message) {
+			attempts++;
+			if (failuresToInject > 0) {
+				failuresToInject--;
+				throw new IllegalStateException("simulated processing failure");
+			}
+			effects.add(message.eventId());
+		}
+
+		int attempts() {
+			return attempts;
+		}
+
+		Set<UUID> effects() {
+			return effects;
+		}
+
+		void failOnce() {
+			failuresToInject = 1;
+		}
+
+		void reset() {
+			effects.clear();
+			attempts = 0;
+			failuresToInject = 0;
+		}
+	}
+
+	@TestConfiguration
+	static class HandlerConfiguration {
+
+		@Bean
+		RecordingHandler recordingHandler() {
+			return new RecordingHandler();
+		}
+	}
+}

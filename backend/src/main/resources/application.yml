@@ -28,6 +28,12 @@ acciora:
   rider-location:
     key-prefix: "${REDIS_NAMESPACE:acciora:local}:"
     offline-threshold-seconds: ${RIDER_OFFLINE_THRESHOLD_SECONDS:60}
+  outbox:
+    stream-key: "${REDIS_NAMESPACE:acciora:local}:stream:dispatch"
+    tracking-channel: "${REDIS_NAMESPACE:acciora:local}:channel:tracking"
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+    lease-seconds: ${OUTBOX_LEASE_SECONDS:30}
+    max-retry-seconds: ${OUTBOX_MAX_RETRY_SECONDS:60}
 
 springdoc:
   swagger-ui:

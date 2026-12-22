@@ -61,13 +61,7 @@ public class PaymentSignatureVerifier {
 		catch (NumberFormatException exception) {
 			throw invalid();
 		}
-		long difference;
-		try {
-			difference = Math.subtractExact(epochSeconds, clock.instant().getEpochSecond());
-		}
-		catch (ArithmeticException exception) {
-			throw expired();
-		}
+		long difference = epochSeconds - clock.instant().getEpochSecond();
 		if (difference < -toleranceSeconds || difference > toleranceSeconds) {
 			throw expired();
 		}
