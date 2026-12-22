@@ -16,6 +16,15 @@ spring:
     locations: classpath:db/migration
   jackson:
     property-naming-strategy: SNAKE_CASE
+  ai:
+    model:
+      chat: ${AI_MODEL_PROVIDER:none}
+    google:
+      genai:
+        api-key: ${AI_API_KEY:}
+        chat:
+          options:
+            model: ${AI_MODEL:}
 
 acciora:
   jwt:
@@ -55,6 +64,9 @@ acciora:
     assignment-minutes: ${DELAY_ASSIGNMENT_MINUTES:2}
     pickup-minutes: ${DELAY_PICKUP_MINUTES:10}
     delivery-grace-minutes: ${DELAY_DELIVERY_GRACE_MINUTES:5}
+  support:
+    ai-timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
+    max-question-length: 2000
 
 springdoc:
   swagger-ui:

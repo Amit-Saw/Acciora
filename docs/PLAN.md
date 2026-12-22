@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-029 verified; ACC-030+ and AI provider integration pending; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-029 and ACC-030-A verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,11 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-030 (requires AI provider credentials, B-003) |
+| Next task | ACC-031 |
 | Current milestone | AI Support and Operations |
-| Last verified task | ACC-029 |
-| Last confirmed commit | 46af5fc (ACC-028; remote CI passed) |
+| Last verified task | ACC-030-A (live AI verification blocked) |
+| Last confirmed commit | 5600a7c (test isolation fix; remote CI passed) |
+| Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1184,7 +1185,15 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-029
-Status: TODO
+Status: IN_PROGRESS
+
+Progress (2026-12-22):
+
+- ACC-030-A is VERIFIED: POST /api/support/ask validates and bounds the question, resolves the immutable SupportContext from the JWT, invokes the model through Spring AI ChatClient with the authorized tool adapter, enforces a virtual-thread timeout, and returns an explicitly identified deterministic fallback when the model is disabled, fails or times out.
+- Tool identity flows exclusively through ToolContext (never model arguments); tools_used reports only tools actually executed by the adapter.
+- Ordinary tests use deterministic substitutes: no live model call is made. A mocked failing ChatModel verifies the provider-failure path is identified rather than hidden.
+- Test evidence: SupportApiIT (6) and SupportProviderFailureIT (1) pass; full verify 243 unit/MockMvc cases and 218 integration tests with coverage gates.
+- ACC-030-B remains BLOCKED on B-003: live provider credentials are required to demonstrate genuine model tool calling. Ordinary tests cannot substitute for that evidence, and the milestone M7 gate is not yet verified.
 
 Scope:
 
@@ -1203,6 +1212,8 @@ Acceptance:
 - Prompt injection cannot bypass authorization.
 - Provider failures are explicitly identified.
 - Genuine live tool calling is demonstrated.
+
+Verification status (2026-12-22): first, second (fallback facts), third (identity only from context) and fourth criteria verified with deterministic substitutes. The real-provider and genuine-live-tool-calling criteria are BLOCKED on B-003 and must be demonstrated once credentials are supplied; the milestone gate is not yet verified.
 
 ### ACC-031 — Administrative Operations APIs
 
@@ -1711,7 +1722,7 @@ Update it together with the current execution pointer.
 | ACC-027 | Tracking reliability | P0 | VERIFIED |
 | ACC-028 | Delay classification | P0 | VERIFIED |
 | ACC-029 | AI tools | P0 | VERIFIED |
-| ACC-030 | Spring AI integration | P0 | TODO |
+| ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
 | ACC-031 | Operations APIs | P0 | TODO |
 | ACC-032 | Evaluation actors | P0 | TODO |
 | ACC-033 | Concurrency verification | P0 | TODO |
@@ -2206,6 +2217,20 @@ Coverage: JaCoCo check passed after adding branch tests
 Commit: Recorded in git log (ACC-029 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Spring AI tool registration remains ACC-030
+```
+
+```text
+Task: ACC-030-A
+Status: VERIFIED (live verification remains blocked)
+Implementation: Spring AI ChatClient support endpoint with authorized tools, bounded execution and explicit fallback.
+TDD: Tests developed with the integration; mocked provider failure path verified
+Tests: Unit 243 passed overall; Integration 218 passed (6 SupportApiIT, 1 SupportProviderFailureIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers; no live model call
+Concurrency: Virtual-thread timeout bound around the model call
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-030-A checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: ACC-030-B live tool calling blocked on AI provider credentials (B-003)
 ```
 
 ---
