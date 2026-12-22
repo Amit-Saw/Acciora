@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-042 verified; ACC-030-B pending credentials; deployment pending |
+| Implementation status | Backend and frontend verified through ACC-042 (except live AI ACC-030-B); deployment preparation ACC-043 verified; ACC-030-B pending credentials |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-043 |
+| Next task | ACC-044 |
 | Current milestone | Deployment and Submission (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-042 (frontend quality and end-to-end verification) |
-| Last confirmed commit | a31688f (ACC-041; remote CI passed) |
+| Last verified task | ACC-043 (deployment preparation) |
+| Last confirmed commit | 3b37f37 (ACC-042; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-041 passing (backend and frontend jobs); ACC-042 awaiting commit/push |
+| CI status | ACC-042 passing (backend and frontend jobs); ACC-043 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1592,7 +1592,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-038, ACC-039, ACC-040, ACC-041
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1633,7 +1633,15 @@ Milestone gate: Complete integrated application.
 
 Priority: P0
 Dependencies: ACC-036, ACC-042
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Added a multi-stage backend Dockerfile (Temurin 25 JDK build via the Maven wrapper, JRE runtime, non-root user, port 8080) and a build-context .dockerignore. The image built and the container reported actuator health UP against PostgreSQL and Redis.
+- Production frontend configuration: Vercel SPA rewrite (`vercel.json`) so client routes resolve; `VITE_API_BASE_URL` documented for pointing at the deployed backend.
+- Runtime configuration: `spring.data.redis.url` now honours `REDIS_URL`, so a managed Redis URI is usable without code changes. Environment examples already document every required variable; no credential is committed.
+- Database migrations: the full Maven verify applies all Flyway migrations to a fresh PostgreSQL 17 container and passed (245 unit/MockMvc, 251 integration tests). A deployment-specific database was not provisioned.
+- Limitations: hosting provider compatibility and SSE/Redis behavior through a deployed proxy remain B-004 (no deployment target exists yet). Backend CORS support is not implemented; it is required when Vercel and Render are different origins and remains in ACC-044. The proposed providers are unverified selections.
 
 Scope:
 
@@ -1843,8 +1851,8 @@ Update it together with the current execution pointer.
 | ACC-039 | Rider interface | P0 | DONE |
 | ACC-040 | Tracking interface | P0 | DONE |
 | ACC-041 | AI and administration | P0 | DONE |
-| ACC-042 | Frontend acceptance | P0 | VERIFIED (local; remote CI pending) |
-| ACC-043 | Deployment preparation | P0 | TODO |
+| ACC-042 | Frontend acceptance | P0 | DONE |
+| ACC-043 | Deployment preparation | P0 | VERIFIED (B-004 hosting behavior unverified) |
 | ACC-044 | Live deployment | P0 | TODO |
 | ACC-045 | Final evaluation | P0 | TODO |
 | ACC-046 | Order batching | P1 | TODO |

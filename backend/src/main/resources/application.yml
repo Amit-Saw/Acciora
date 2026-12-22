@@ -3,6 +3,9 @@ spring:
     name: acciora
   profiles:
     default: local
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/acciora}
     username: ${DATABASE_USERNAME:acciora}
