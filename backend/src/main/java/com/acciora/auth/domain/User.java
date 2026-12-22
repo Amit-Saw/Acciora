@@ -88,6 +88,10 @@ public class User {
 		return enabled;
 	}
 
+	public void disable() {
+		this.enabled = false;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

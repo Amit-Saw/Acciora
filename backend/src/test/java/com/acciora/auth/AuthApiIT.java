@@ -299,6 +299,22 @@ class AuthApiIT extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.role").value("RIDER"));
 	}
 
+	@Test
+	void shouldRejectDisabledUserLogin() throws Exception {
+		register("disabled@example.com");
+
+		User user = userRepository.findByEmail("disabled@example.com").orElseThrow();
+		user.disable();
+		userRepository.saveAndFlush(user);
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"disabled@example.com","password":"%s"}
+								""".formatted(PASSWORD)))
+				.andExpect(status().isUnauthorized());
+	}
+
 	private User customerUser(String email) {
 		User user = userRepository.save(new User(email, passwordEncoder.encode(PASSWORD), Role.CUSTOMER, true));
 		customerRepository.save(new Customer(user, "Demo User"));

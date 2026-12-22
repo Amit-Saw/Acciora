@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-007 verified; feature work in progress |
+| Implementation status | ACC-001 to ACC-008 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-008 |
+| Next task | ACC-009 |
 | Current milestone | Orders and Lifecycle |
-| Last verified task | ACC-007 |
-| Last confirmed commit | c24eb57 (ACC-006 checkpoint) |
+| Last verified task | ACC-008 |
+| Last confirmed commit | 86b209a (ACC-007 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -459,7 +459,7 @@ Objective: Establish durable order management and legal lifecycle transitions.
 
 Priority: P0
 Dependencies: ACC-007
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -476,6 +476,14 @@ Acceptance:
 - Orders preserve immutable monetary values.
 - Required relationships are enforced.
 - Order history supports lifecycle auditing.
+
+Verification (2026-12-22):
+
+- `GET /api/restaurants` (paged, searchable, availability filter, enabled-only) and `GET /api/restaurants/{id}` implemented and authorized.
+- Order and OrderStatusHistory entities, repositories and V2 migration with foreign keys, monetary/coordinate checks and required indexes.
+- Order totals are immutable after construction (domain normalization plus database check); pickup coordinates are snapshotted at creation.
+- `OrderPersistenceIT`: 5 tests (persistence defaults, domain validation, database constraint, FK enforcement, history auditing); `RestaurantApiIT`: 7 tests; `OrderTest`: 4 unit tests.
+- Full suite: 45 integration tests pass; coverage gate met.
 
 ### ACC-009 — Idempotent Order Creation
 
@@ -1483,7 +1491,7 @@ Update it together with the current execution pointer.
 | ACC-005 | Registration and login | P0 | VERIFIED |
 | ACC-006 | Authorization | P0 | VERIFIED |
 | ACC-007 | Validation and errors | P0 | VERIFIED |
-| ACC-008 | Order persistence | P0 | TODO |
+| ACC-008 | Order persistence | P0 | VERIFIED |
 | ACC-009 | Idempotent creation | P0 | TODO |
 | ACC-010 | Order retrieval | P0 | TODO |
 | ACC-011 | Order lifecycle | P0 | TODO |
@@ -1704,6 +1712,20 @@ Integration: Real PostgreSQL 17 via Testcontainers; MockMvc through full stack
 Concurrency: N/A
 Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-007 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
+```
+
+```text
+Task: ACC-008
+Status: VERIFIED
+Implementation: Restaurant discovery API, Order and OrderStatusHistory persistence with V2 schema.
+TDD: RED confirmed (schema validation: missing table [order_status_history]); GREEN after implementation
+Tests: Unit 14 passed; Integration 45 passed (5 OrderPersistenceIT, 7 RestaurantApiIT)
+Integration: Real PostgreSQL 17 via Testcontainers
+Concurrency: N/A
+Coverage: JaCoCo check passed after adding branch-focused tests
+Commit: Recorded in git log (ACC-008 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
 ```

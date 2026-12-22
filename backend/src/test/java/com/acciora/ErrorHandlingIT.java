@@ -64,6 +64,15 @@ class ErrorHandlingIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldNotEchoInvalidRequestId() throws Exception {
+		String invalid = "invalid request id with spaces";
+
+		mockMvc.perform(get("/api/auth/me").header("X-Request-ID", invalid))
+				.andExpect(status().isUnauthorized())
+				.andExpect(header().string("X-Request-ID", not(invalid)));
+	}
+
+	@Test
 	void shouldReturnStructuredBusinessConflict() throws Exception {
 		register("conflict@example.com");
 

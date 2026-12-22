@@ -1,6 +1,7 @@
 package com.acciora.shared.error;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
@@ -58,6 +60,32 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException exception, HttpServletRequest request) {
 		return build(request, HttpStatus.FORBIDDEN, "ACCESS_DENIED",
 				"You do not have permission to perform this operation.");
+	}
+
+	@ExceptionHandler(ResourceNotFoundException.class)
+	ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.NOT_FOUND, exception.getCode(), exception.getMessage());
+	}
+
+	@ExceptionHandler(ConstraintViolationException.class)
+	ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException exception,
+			HttpServletRequest request) {
+		List<ErrorResponse.Detail> details = exception.getConstraintViolations().stream()
+				.map(violation -> new ErrorResponse.Detail(violation.getPropertyPath().toString(),
+						violation.getMessage()))
+				.toList();
+
+		return build(request, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request validation failed.", details);
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException exception,
+			HttpServletRequest request) {
+		List<ErrorResponse.Detail> details = List.of(
+				new ErrorResponse.Detail(exception.getName(), "Value has an invalid format."));
+
+		return build(request, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request validation failed.", details);
 	}
 
 	@ExceptionHandler(NoResourceFoundException.class)

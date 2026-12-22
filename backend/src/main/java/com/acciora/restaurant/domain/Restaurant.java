@@ -119,6 +119,14 @@ public class Restaurant {
 		return acceptingOrders;
 	}
 
+	public void updateAvailability(boolean acceptingOrders) {
+		this.acceptingOrders = acceptingOrders;
+	}
+
+	public void updateEnabled(boolean enabled) {
+		this.enabled = enabled;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
