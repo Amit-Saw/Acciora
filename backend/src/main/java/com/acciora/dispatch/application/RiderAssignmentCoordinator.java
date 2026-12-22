@@ -31,9 +31,7 @@ public class RiderAssignmentCoordinator implements RiderAssignmentPort {
 
 	@Override
 	public boolean isAssignedRider(UUID orderId, UUID userId) {
-		return assignments.findByOrderIdAndStatus(orderId, AssignmentStatus.ACTIVE)
-				.map(assignment -> assignment.getRider().getUser().getId().equals(userId))
-				.orElse(false);
+		return assignments.existsByOrderIdAndStatusAndRiderUserId(orderId, AssignmentStatus.ACTIVE, userId);
 	}
 
 	@Override

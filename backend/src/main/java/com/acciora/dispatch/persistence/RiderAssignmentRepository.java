@@ -18,6 +18,13 @@ public interface RiderAssignmentRepository extends JpaRepository<RiderAssignment
 
 	boolean existsByOrderIdAndStatus(UUID orderId, AssignmentStatus status);
 
+	/**
+	 * Existence projection for access checks: loading the rider entity here would
+	 * poison the persistence context before a later pessimistic rider lock and
+	 * cause spurious optimistic-lock failures during concurrent capacity release.
+	 */
+	boolean existsByOrderIdAndStatusAndRiderUserId(UUID orderId, AssignmentStatus status, UUID userId);
+
 	Optional<RiderAssignment> findByOfferId(UUID offerId);
 
 	Optional<RiderAssignment> findByOrderIdAndStatus(UUID orderId, AssignmentStatus status);

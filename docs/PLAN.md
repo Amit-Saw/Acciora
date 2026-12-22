@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | ACC-001 to ACC-029, ACC-030-A, ACC-031 and ACC-032 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-033 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-033 |
+| Next task | ACC-034 |
 | Current milestone | Evaluation and Backend Acceptance (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-032 (local verification complete) |
-| Last confirmed commit | c7bcd3a (ACC-031; remote CI passed) |
+| Last verified task | ACC-033 (local verification complete) |
+| Last confirmed commit | 6bd186e (ACC-032; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-031 passing; ACC-032 awaiting commit/push and CI |
+| CI status | ACC-032 passing; ACC-033 awaiting commit/push and CI |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1253,7 +1253,7 @@ Milestone gate: M7 verified.
 
 Priority: P0
 Dependencies: ACC-006, ACC-015
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1264,6 +1264,7 @@ Progress (2026-12-22):
 - A PostgreSQL transaction covers provisioning. Initial Redis IDs are registered for request-scoped cleanup on rollback, including writes whose response was lost. Redis cleanup failure is logged without replacing the original failure; no durable rider record remains eligible. PostgreSQL and Redis are not claimed to share an atomic transaction.
 - TDD: initial focused run had 7 expected HTTP-status assertion failures (missing endpoint/public path), 1 passing test, and no setup errors. GREEN and additional failure/boundary coverage pass. Final clean verify: 245 unit/MockMvc cases and 241 integration tests, no failures/errors/skips; line coverage 93.87%, branch coverage 86.59%. The 14 evaluation ITs include committed provisioning, 100-rider/10-restaurant/100-customer workload, 1000-actor request, ordinary JWT access/ownership, disabled mode, polar metadata and partial-write rollback.
 - README usage, approved initialization policy in API_CONTRACT, and justified test scenarios updated. No schema or dependency changes. ACC-030-B/B-003 and cancellation/dispatch reconciliation gaps remain open; next task ACC-033 must address the dispatch verification gaps.
+- Checkpoint 6bd186e pushed to origin/main; exact-commit CI run 51069568184 succeeded.
 
 Scope:
 
@@ -1288,7 +1289,16 @@ This task may be completed earlier to support integration testing.
 
 Priority: P0
 Dependencies: ACC-023
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Added `DispatchConcurrencyIT` (8 real-PostgreSQL races with committed fixtures, separate transactions, latches and fresh-context final assertions): five simultaneous accepts against rider capacity two; acceptance versus cancellation; repeated concurrent delivery; two orders releasing one rider's capacity; concurrent worker claims; expired-lease reclaim with stale-worker rejection; concurrent outbox publishers; concurrent direct active-assignment inserts.
+- Defect found and fixed (RACE-18): the rider access check loaded the `Rider` entity, so a later pessimistic rider lock in the same transaction could throw `ObjectOptimisticLockingFailureException` during concurrent capacity release (observed HTTP 500). `isAssignedRider` now uses an existence projection (`existsByOrderIdAndStatusAndRiderUserId`) that materializes no entities. The race then returned two successful deliveries with a consistent counter.
+- RACE mapping with concurrent evidence: RACE-01/02 OrderCreationConcurrencyIT; RACE-03/04/11 PaymentWebhookConcurrencyIT (different events and cancellation-versus-payment added); RACE-05/08/17 OfferAcceptanceConcurrencyIT; RACE-06/07/09/10/13/14/16/18 DispatchConcurrencyIT; RACE-12 DispatchStreamConsumerIT; RACE-15 RiderLocationStoreIT.
+- REC mapping relevant to dispatch: REC-01 DispatchOutboxIT rollback; REC-02/11/18 DispatchStreamConsumerIT; REC-03 OutboxPublisherIT; REC-05/06/15 DispatchJobStoreIT plus the concurrent reclaim test; REC-16 SupportProviderFailureIT; REC-17 OrderLifecycleConcurrencyIT lock-timeout test. REC-04, REC-07 to REC-10 and REC-14 retain only partial or unit-level evidence and are not claimed as end-to-end verified.
+- Integrity queries from TESTING 10.7 run scoped to each test's fixtures after every race: no multiple active assignments, capacity violations, counter mismatches or terminal orders with active assignments.
+- TDD: the first run had 2 failing races (RACE-18 optimistic-lock 500; outbox stream assertion) and 2 cleanup FK errors, which drove the defect fix and fixture correction. Final clean verify: 245 unit/MockMvc cases and 251 integration tests, no failures/errors/skips; JaCoCo gates passed.
 
 Scope:
 
@@ -1742,8 +1752,8 @@ Update it together with the current execution pointer.
 | ACC-029 | AI tools | P0 | VERIFIED |
 | ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
 | ACC-031 | Operations APIs | P0 | DONE |
-| ACC-032 | Evaluation actors | P0 | VERIFIED (local; remote CI pending) |
-| ACC-033 | Concurrency verification | P0 | TODO |
+| ACC-032 | Evaluation actors | P0 | DONE |
+| ACC-033 | Concurrency verification | P0 | VERIFIED (local; remote CI pending) |
 | ACC-034 | Mandatory simulator | P0 | TODO |
 | ACC-035 | Evaluation workload | P0 | TODO |
 | ACC-036 | Backend acceptance | P0 | TODO |
@@ -2249,6 +2259,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-030-A checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: ACC-030-B live tool calling blocked on AI provider credentials (B-003)
+```
+
+```text
+Task: ACC-033
+Status: VERIFIED
+Implementation: Dispatch race and recovery verification; fixed a real optimistic-lock defect in the rider access check.
+TDD: Initial race run exposed the RACE-18 500 defect and fixture issues; corrected and re-verified
+Tests: Unit 245 passed overall; Integration 251 passed (8 DispatchConcurrencyIT, 3 PaymentWebhookConcurrencyIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers; committed fixtures and separate transactions
+Concurrency: RACE-01 to RACE-18 all have concurrent evidence; integrity queries clean
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-033 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: REC-04, REC-07 to REC-10 and REC-14 remain partial; ACC-030-B/B-003 open
 ```
 
 ---
