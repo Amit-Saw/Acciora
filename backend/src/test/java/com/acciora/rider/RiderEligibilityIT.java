@@ -23,9 +23,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class RiderEligibilityIT extends IntegrationTestSupport {
 
-	private static final double LAT = 21.1458;
+	private double lat;
 
-	private static final double LNG = 79.0882;
+	private double lng;
+
+	@org.junit.jupiter.api.BeforeEach
+	void useIsolatedArea() {
+		// A unique area per test method keeps the shared Redis GEO index from
+		// accumulating riders across tests.
+		lat = -60 + Math.random() * 120;
+		lng = -170 + Math.random() * 340;
+	}
 
 	@Autowired
 	private RiderEligibilityService eligibility;
@@ -51,9 +59,9 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		riders.saveAndFlush(disabled);
 		Rider offline = createRider("offline", false, 2);
 		Rider far = createRider("far", true, 2);
-		locations.update(far.getId(), LAT + 0.5, LNG, null, Duration.ofSeconds(60));
+		locations.update(far.getId(), lat + 0.5, lng, null, Duration.ofSeconds(60));
 
-		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(lat, lng, 5, 20));
 
 		assertTrue(ids.contains(eligible.getId()));
 		for (Rider rider : List.of(unavailable, atCapacity, disabled, offline, far)) {
@@ -65,10 +73,10 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 	void shouldOrderCandidatesByDistance() {
 		Rider near = createRider("near", true, 2);
 		Rider farther = createRider("farther", true, 2);
-		locations.update(farther.getId(), LAT + 0.02, LNG, null, Duration.ofSeconds(60));
-		locations.update(near.getId(), LAT + 0.001, LNG, null, Duration.ofSeconds(60));
+		locations.update(farther.getId(), lat + 0.02, lng, null, Duration.ofSeconds(60));
+		locations.update(near.getId(), lat + 0.001, lng, null, Duration.ofSeconds(60));
 
-		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(lat, lng, 5, 20));
 
 		assertTrue(ids.indexOf(near.getId()) < ids.indexOf(farther.getId()));
 	}
@@ -77,10 +85,10 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 	void shouldBreakDistanceTiesDeterministicallyByRiderId() {
 		Rider first = createRider("tie-a", false, 2);
 		Rider second = createRider("tie-b", false, 2);
-		locations.update(first.getId(), LAT, LNG, null, Duration.ofSeconds(60));
-		locations.update(second.getId(), LAT, LNG, null, Duration.ofSeconds(60));
+		locations.update(first.getId(), lat, lng, null, Duration.ofSeconds(60));
+		locations.update(second.getId(), lat, lng, null, Duration.ofSeconds(60));
 
-		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(lat, lng, 5, 20));
 		List<UUID> expected = new java.util.ArrayList<>(List.of(first.getId(), second.getId()));
 		expected.sort(java.util.Comparator.naturalOrder());
 
@@ -90,13 +98,13 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 	@Test
 	void shouldRestoreEligibilityAfterFreshUpdate() {
 		Rider rider = createRider("expiring", true, 2);
-		locations.update(rider.getId(), LAT, LNG, null, Duration.ofMillis(500));
+		locations.update(rider.getId(), lat, lng, null, Duration.ofMillis(500));
 		await().atMost(Duration.ofSeconds(5)).until(() -> !ids(
-				eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()));
+				eligibility.eligibleNearbyRiders(lat, lng, 5, 20)).contains(rider.getId()));
 
-		locations.update(rider.getId(), LAT, LNG, null, Duration.ofSeconds(60));
+		locations.update(rider.getId(), lat, lng, null, Duration.ofSeconds(60));
 
-		assertTrue(ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()));
+		assertTrue(ids(eligibility.eligibleNearbyRiders(lat, lng, 5, 20)).contains(rider.getId()));
 	}
 
 	@Test
@@ -105,7 +113,7 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		rider.updateAvailability(false);
 
 		assertTrue(locations.find(rider.getId()).isPresent(), "rider is online with a fresh location");
-		assertFalse(ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()),
+		assertFalse(ids(eligibility.eligibleNearbyRiders(lat, lng, 5, 20)).contains(rider.getId()),
 				"online does not imply available");
 	}
 
@@ -119,7 +127,7 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		Rider rider = riders.saveAndFlush(new Rider(user, name, capacity));
 		rider.updateAvailability(true);
 		if (withLocation) {
-			locations.update(rider.getId(), LAT + 0.001, LNG, null, Duration.ofSeconds(60));
+			locations.update(rider.getId(), lat + 0.001, lng, null, Duration.ofSeconds(60));
 		}
 		return riders.saveAndFlush(rider);
 	}

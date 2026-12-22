@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RiderLocationStoreIT extends IntegrationTestSupport {
 
-	private static final double LAT = 21.1458;
+	private double lat;
 
-	private static final double LNG = 79.0882;
+	private double lng;
 
 	@Autowired
 	private RiderLocationStore store;
@@ -39,16 +39,19 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	@BeforeEach
 	void setUp() {
 		riderId = UUID.randomUUID();
+		// A unique area per test keeps the shared Redis GEO index isolated.
+		lat = -60 + Math.random() * 120;
+		lng = -170 + Math.random() * 340;
 	}
 
 	@Test
 	void shouldStoreAndRetrieveCoordinatesAtomically() {
-		long sequence = store.update(riderId, LAT, LNG, Instant.now(), Duration.ofSeconds(60));
+		long sequence = store.update(riderId, lat, lng, Instant.now(), Duration.ofSeconds(60));
 
 		RiderLocation location = store.find(riderId).orElseThrow();
 		assertEquals(1, sequence);
-		assertEquals(LAT, location.latitude(), 0.000001);
-		assertEquals(LNG, location.longitude(), 0.000001);
+		assertEquals(lat, location.latitude(), 0.000001);
+		assertEquals(lng, location.longitude(), 0.000001);
 		assertEquals(sequence, location.sequence());
 		assertNotNull(location.updatedAt());
 
@@ -58,8 +61,8 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 
 	@Test
 	void shouldAssignIncreasingSequences() {
-		long first = store.update(riderId, LAT, LNG, null, Duration.ofSeconds(60));
-		long second = store.update(riderId, LAT + 0.001, LNG, null, Duration.ofSeconds(60));
+		long first = store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
+		long second = store.update(riderId, lat + 0.001, lng, null, Duration.ofSeconds(60));
 
 		assertEquals(first + 1, second);
 		assertEquals(second, store.find(riderId).orElseThrow().sequence());
@@ -69,14 +72,14 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	void shouldRejectStaleClientTimestampWithoutPartialOverwrite() {
 		Instant newer = Instant.parse("2026-12-22T10:00:10Z");
 		Instant older = Instant.parse("2026-12-22T10:00:00Z");
-		store.update(riderId, LAT, LNG, newer, Duration.ofSeconds(60));
+		store.update(riderId, lat, lng, newer, Duration.ofSeconds(60));
 		Map<Object, Object> before = redis.opsForHash().entries(locationKey(riderId));
 
-		long rejected = store.update(riderId, LAT + 1, LNG + 1, older, Duration.ofSeconds(60));
+		long rejected = store.update(riderId, lat + 1, lng + 1, older, Duration.ofSeconds(60));
 
 		assertEquals(0, rejected);
 		assertEquals(before, redis.opsForHash().entries(locationKey(riderId)));
-		assertEquals(LAT, store.find(riderId).orElseThrow().latitude(), 0.000001);
+		assertEquals(lat, store.find(riderId).orElseThrow().latitude(), 0.000001);
 	}
 
 	@Test
@@ -88,10 +91,10 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	void shouldFindNearbyRidersWithinRadiusOnly() {
 		UUID near = UUID.randomUUID();
 		UUID far = UUID.randomUUID();
-		store.update(near, LAT + 0.01, LNG, null, Duration.ofSeconds(60));
-		store.update(far, LAT + 0.5, LNG, null, Duration.ofSeconds(60));
+		store.update(near, lat + 0.01, lng, null, Duration.ofSeconds(60));
+		store.update(far, lat + 0.5, lng, null, Duration.ofSeconds(60));
 
-		List<NearbyRider> results = store.findNearby(LAT, LNG, 5, 20);
+		List<NearbyRider> results = store.findNearby(lat, lng, 5, 20);
 
 		assertTrue(results.stream().anyMatch(r -> r.riderId().equals(near)));
 		assertTrue(results.stream().noneMatch(r -> r.riderId().equals(far)));
@@ -101,34 +104,34 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	@Test
 	void shouldExcludeRidersWhoseFreshnessExpired() {
 		UUID rider = UUID.randomUUID();
-		store.update(rider, LAT, LNG, null, Duration.ofMillis(500));
+		store.update(rider, lat, lng, null, Duration.ofMillis(500));
 
 		await().atMost(Duration.ofSeconds(5))
 				.until(() -> !Boolean.TRUE.equals(redis.hasKey(freshKey(rider))));
 
-		assertTrue(store.findNearby(LAT, LNG, 5, 20).stream().noneMatch(r -> r.riderId().equals(rider)));
+		assertTrue(store.findNearby(lat, lng, 5, 20).stream().noneMatch(r -> r.riderId().equals(rider)));
 		assertTrue(store.find(rider).isPresent(), "metadata is retained for diagnostics");
 	}
 
 	@Test
 	void shouldKeepMetadataOutsideRedisGeoLatitudeRange() {
 		UUID polar = UUID.randomUUID();
-		store.update(polar, 89.5, LNG, null, Duration.ofSeconds(60));
+		store.update(polar, 89.5, lng, null, Duration.ofSeconds(60));
 
 		assertEquals(89.5, store.find(polar).orElseThrow().latitude(), 0.000001);
-		assertTrue(store.findNearby(LAT, LNG, 5000, 20).stream().noneMatch(r -> r.riderId().equals(polar)),
+		assertTrue(store.findNearby(lat, lng, 5000, 20).stream().noneMatch(r -> r.riderId().equals(polar)),
 				"unsupported GEO coordinates must not be silently clamped");
 	}
 
 	@Test
 	void shouldRemoveAllLocationState() {
-		store.update(riderId, LAT, LNG, null, Duration.ofSeconds(60));
-		store.update(UUID.randomUUID(), LAT, LNG, null, Duration.ofSeconds(60));
+		store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
+		store.update(UUID.randomUUID(), lat, lng, null, Duration.ofSeconds(60));
 
 		store.remove(riderId);
 
 		assertTrue(store.find(riderId).isEmpty());
-		assertTrue(store.findNearby(LAT, LNG, 5, 20).stream().noneMatch(r -> r.riderId().equals(riderId)));
+		assertTrue(store.findNearby(lat, lng, 5, 20).stream().noneMatch(r -> r.riderId().equals(riderId)));
 		assertNull(redis.opsForZSet().score(lastSeenKey(), riderId.toString()));
 		assertFalse(Boolean.TRUE.equals(redis.hasKey(freshKey(riderId))));
 	}
@@ -137,18 +140,18 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	void shouldRejectInvalidCoordinatesAndDurationsBeforeTouchingRedis() {
 		for (double invalid : new double[] {91, -91, Double.NaN}) {
 			assertThrows(IllegalArgumentException.class,
-					() -> store.update(riderId, invalid, LNG, null, Duration.ofSeconds(60)));
+					() -> store.update(riderId, invalid, lng, null, Duration.ofSeconds(60)));
 		}
 		for (double invalid : new double[] {181, -181, Double.POSITIVE_INFINITY}) {
 			assertThrows(IllegalArgumentException.class,
-					() -> store.update(riderId, LAT, invalid, null, Duration.ofSeconds(60)));
+					() -> store.update(riderId, lat, invalid, null, Duration.ofSeconds(60)));
 		}
 		assertThrows(IllegalArgumentException.class, () -> store.findNearby(91, 0, 5, 20));
 		assertThrows(IllegalArgumentException.class, () -> store.findNearby(0, 181, 5, 20));
 		assertThrows(IllegalArgumentException.class,
-				() -> store.update(riderId, LAT, LNG, null, Duration.ZERO));
+				() -> store.update(riderId, lat, lng, null, Duration.ZERO));
 		assertThrows(IllegalArgumentException.class,
-				() -> store.update(riderId, LAT, LNG, null, Duration.ofSeconds(-1)));
+				() -> store.update(riderId, lat, lng, null, Duration.ofSeconds(-1)));
 		assertTrue(store.find(riderId).isEmpty());
 	}
 
@@ -156,11 +159,11 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	void shouldCleanStaleGeoMembersButNeverNewlyRefreshedOnes() throws InterruptedException {
 		UUID stale = UUID.randomUUID();
 		UUID refreshed = UUID.randomUUID();
-		store.update(stale, LAT, LNG, null, Duration.ofSeconds(60));
-		store.update(refreshed, LAT, LNG, null, Duration.ofSeconds(60));
+		store.update(stale, lat, lng, null, Duration.ofSeconds(60));
+		store.update(refreshed, lat, lng, null, Duration.ofSeconds(60));
 		Instant cutoff = Instant.now().plusMillis(50);
 		Thread.sleep(60);
-		store.update(refreshed, LAT, LNG, null, Duration.ofSeconds(60));
+		store.update(refreshed, lat, lng, null, Duration.ofSeconds(60));
 
 		java.util.List<UUID> removedIds = store.cleanup(cutoff, 100);
 
@@ -174,7 +177,7 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 
 	@Test
 	void shouldApplyConfiguredKeyNamespace() {
-		store.update(riderId, LAT, LNG, null, Duration.ofSeconds(60));
+		store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
 
 		assertTrue(properties.keyPrefix().startsWith("acciora:"));
 		assertTrue(Boolean.TRUE.equals(redis.hasKey(properties.keyPrefix() + "rider:" + riderId + ":location")));
