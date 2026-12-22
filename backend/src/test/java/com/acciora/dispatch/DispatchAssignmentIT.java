@@ -121,6 +121,22 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldNotDispatchUnpaidOrUnacceptedOrder() {
+		User buyer = users.save(new User("assignment-placed-buyer@example.com", "hash", Role.CUSTOMER, true));
+		Customer customer = customers.save(new Customer(buyer, "Buyer"));
+		User owner = users.save(new User("assignment-placed-owner@example.com", "hash", Role.RESTAURANT, true));
+		Restaurant restaurant = restaurants.save(new Restaurant(owner, "Kitchen", LAT, LNG, null));
+		Order placed = orders.saveAndFlush(
+				new Order(customer, restaurant, BigDecimal.TEN, "INR", 21.2, 79.2, null));
+		DispatchJob placedJob = jobs.saveAndFlush(new DispatchJob(placed));
+
+		rider(true, 2);
+
+		assertFalse(assignment.createOffer(placed.getId(), placedJob.getId(), leaseToken));
+		assertEquals(0, offers.count());
+	}
+
+	@Test
 	void shouldRespectCapacityAndAvailability() {
 		Rider busy = rider(true, 1);
 		busy.setActiveAssignments(1);

@@ -31,14 +31,18 @@ public class OrderLifecycleService {
 	private final Clock clock;
 	private final RiderAssignmentPort riderAssignmentPort;
 
+	private final OrderAccessPolicy accessPolicy;
+
 	public OrderLifecycleService(OrderRepository orders, OrderStatusHistoryRepository history,
-			OutboxEventWriter outbox, JdbcTemplate jdbc, Clock clock, RiderAssignmentPort riderAssignmentPort) {
+			OutboxEventWriter outbox, JdbcTemplate jdbc, Clock clock, RiderAssignmentPort riderAssignmentPort,
+			OrderAccessPolicy accessPolicy) {
 		this.orders = orders;
 		this.history = history;
 		this.outbox = outbox;
 		this.jdbc = jdbc;
 		this.clock = clock;
 		this.riderAssignmentPort = riderAssignmentPort;
+		this.accessPolicy = accessPolicy;
 	}
 
 	@Transactional
@@ -49,7 +53,9 @@ public class OrderLifecycleService {
 		Order order = orders.findByIdForUpdate(orderId).orElseThrow(this::notFound);
 		UUID userId = UUID.fromString(jwt.getSubject());
 		Role role = Role.valueOf(jwt.getClaimAsString("role"));
-		authorizeOwnership(order, userId, role);
+		if (!accessPolicy.canAccess(order, jwt)) {
+			throw notFound();
+		}
 		if (!OrderTransitionPolicy.permitsTarget(request.status(), role)) {
 			throw new ForbiddenOperationException("You cannot perform this order status operation.");
 		}
@@ -77,18 +83,6 @@ public class OrderLifecycleService {
 		history.save(new OrderStatusHistory(order, previous, order.getStatus(), userId, request.reason(), now));
 		outbox.orderStatusChanged(orderId, order.getVersion(), order.getStatus().name(), now);
 		return OrderResponse.from(order);
-	}
-
-	private void authorizeOwnership(Order order, UUID userId, Role role) {
-		boolean associated = switch (role) {
-			case CUSTOMER -> order.getCustomer().getUser().getId().equals(userId);
-			case RESTAURANT -> order.getRestaurant().getUser().getId().equals(userId);
-			case ADMIN -> true;
-			case RIDER -> riderAssignmentPort.isAssignedRider(order.getId(), userId);
-		};
-		if (!associated) {
-			throw notFound();
-		}
 	}
 
 	private ResourceNotFoundException notFound() {

@@ -31,6 +31,7 @@ public abstract class IntegrationTestSupport {
 		registry.add("acciora.dispatch.recovery-interval-ms", () -> "3600000");
 		registry.add("acciora.dispatch.expiration-interval-ms", () -> "3600000");
 		registry.add("acciora.rider-location.cleanup-interval-ms", () -> "3600000");
+		registry.add("acciora.tracking.heartbeat-interval-ms", () -> "3600000");
 	}
 
 }

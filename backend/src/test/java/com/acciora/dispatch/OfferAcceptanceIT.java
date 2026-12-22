@@ -163,6 +163,12 @@ class OfferAcceptanceIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldReturnNotFoundForUnknownOffer() throws Exception {
+		accept(riderToken, java.util.UUID.randomUUID()).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("OFFER_NOT_FOUND"));
+	}
+
+	@Test
 	void shouldRejectRiderAtCapacity() throws Exception {
 		rider.setActiveAssignments(2);
 		riders.saveAndFlush(rider);

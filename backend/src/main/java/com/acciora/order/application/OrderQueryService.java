@@ -29,13 +29,16 @@ public class OrderQueryService {
 
 	private final OrderRepository orderRepository;
 
-	public OrderQueryService(OrderRepository orderRepository) {
+	private final OrderAccessPolicy accessPolicy;
+
+	public OrderQueryService(OrderRepository orderRepository, OrderAccessPolicy accessPolicy) {
 		this.orderRepository = orderRepository;
+		this.accessPolicy = accessPolicy;
 	}
 
 	public OrderResponse get(UUID orderId, Jwt jwt) {
 		Order order = orderRepository.findById(orderId).orElseThrow(this::notFound);
-		if (!canAccess(order, jwt)) {
+		if (!accessPolicy.canAccess(order, jwt)) {
 			throw notFound();
 		}
 
@@ -80,18 +83,6 @@ public class OrderQueryService {
 
 		return new OrderPageResponse(result.getContent().stream().map(OrderResponse::from).toList(),
 				result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
-	}
-
-	private boolean canAccess(Order order, Jwt jwt) {
-		Role role = Role.valueOf(jwt.getClaimAsString("role"));
-		UUID actorId = actorId(jwt);
-
-		return switch (role) {
-			case CUSTOMER -> order.getCustomer().getId().equals(actorId);
-			case RESTAURANT -> order.getRestaurant().getId().equals(actorId);
-			case RIDER -> false; // requires an active assignment, introduced with dispatch
-			case ADMIN -> true;
-		};
 	}
 
 	private UUID actorId(Jwt jwt) {

@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-024 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-025 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-025 |
+| Next task | ACC-026 |
 | Current milestone | Real-Time Tracking |
-| Last verified task | ACC-024 |
-| Last confirmed commit | 5a3d01a (ACC-023; remote CI passed) |
+| Last verified task | ACC-025 |
+| Last confirmed commit | aa176c3 (ACC-024; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1023,7 +1023,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-024
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1042,6 +1042,15 @@ Acceptance:
 - Live updates are delivered.
 - Disconnected subscriptions are cleaned up.
 - Terminal orders stop unnecessary streaming.
+
+Verification (2026-12-22):
+
+- GET /api/orders/{id}/track authorizes through the shared OrderAccessPolicy before the stream begins; unauthorized actors receive JSON 401/404.
+- An initial authoritative snapshot (status, payment, rider, fresh rider position, order version) is sent on connect; reconnecting clients recover from the snapshot (no durable replay promised).
+- Live order and rider-location notifications rebuild the snapshot before delivery, so duplicates or lost messages cannot corrupt client state.
+- Heartbeats are sent by a single scheduler over all emitters; completion, timeout and error unregister subscriptions; terminal orders receive the final snapshot and the stream closes.
+- `OrderTrackingIT`: 10 tests. Full verify: 213 unit/MockMvc cases and 198 integration tests passed; coverage gates passed.
+- ETA remains null until ACC-026.
 
 ### ACC-026 — ETA Calculation
 
@@ -1660,7 +1669,7 @@ Update it together with the current execution pointer.
 | ACC-022 | Offer acceptance | P0 | VERIFIED |
 | ACC-023 | Assignment lifecycle | P0 | VERIFIED |
 | ACC-024 | Tracking events | P0 | VERIFIED |
-| ACC-025 | SSE tracking | P0 | TODO |
+| ACC-025 | SSE tracking | P0 | VERIFIED |
 | ACC-026 | ETA calculation | P0 | TODO |
 | ACC-027 | Tracking reliability | P0 | TODO |
 | ACC-028 | Delay classification | P0 | TODO |
@@ -2090,6 +2099,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-024 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-025
+Status: VERIFIED
+Implementation: Authenticated SSE order tracking with snapshots, live Pub/Sub updates, heartbeats, cleanup and terminal stop.
+TDD: RED confirmed (missing endpoints and tracking wiring); GREEN after implementation
+Tests: Unit 213 passed overall; Integration 198 passed (10 OrderTrackingIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: Shared subscription registry; snapshot rebuilds make duplicate notifications harmless
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-025 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: ETA fields remain null until ACC-026
 ```
 
 ---
