@@ -30,7 +30,9 @@ import java.util.UUID;
 @Component
 public class RedisRiderLocationStore implements RiderLocationStore {
 
-	private static final DefaultRedisScript<Long> UPDATE_SCRIPT = loadScript();
+	private static final DefaultRedisScript<Long> UPDATE_SCRIPT = loadScript("redis/rider-location-update.lua");
+
+	private static final DefaultRedisScript<Long> CLEANUP_SCRIPT = loadScript("redis/rider-location-cleanup.lua");
 
 	private final StringRedisTemplate redis;
 
@@ -94,6 +96,13 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 	}
 
 	@Override
+	public int cleanup(Instant cutoff, int batchSize) {
+		Long removed = redis.execute(CLEANUP_SCRIPT, List.of(lastSeenKey(), geoKey()),
+				Long.toString(cutoff.toEpochMilli()), Integer.toString(batchSize), prefix() + "rider:");
+		return removed == null ? 0 : removed.intValue();
+	}
+
+	@Override
 	public void remove(UUID riderId) {
 		redis.delete(locationKey(riderId));
 		redis.delete(sequenceKey(riderId));
@@ -139,8 +148,8 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 		return prefix() + "riders:last-seen";
 	}
 
-	private static DefaultRedisScript<Long> loadScript() {
-		try (var input = new ClassPathResource("redis/rider-location-update.lua").getInputStream()) {
+	private static DefaultRedisScript<Long> loadScript(String resource) {
+		try (var input = new ClassPathResource(resource).getInputStream()) {
 			DefaultRedisScript<Long> script = new DefaultRedisScript<>();
 			script.setScriptText(new String(input.readAllBytes(), StandardCharsets.UTF_8));
 			script.setResultType(Long.class);

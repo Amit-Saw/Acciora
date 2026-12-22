@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-015 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-016 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-016 |
-| Current milestone | Rider Location and Availability |
-| Last verified task | ACC-015 |
-| Last confirmed commit | 71c4843 (ACC-014; remote CI passed) |
+| Next task | ACC-017 |
+| Current milestone | Asynchronous Dispatch |
+| Last verified task | ACC-016 |
+| Last confirmed commit | ee8772f (ACC-015; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -732,7 +732,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-015
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -748,6 +748,16 @@ Acceptance:
 - Fresh updates restore online status.
 - Cleanup cannot remove newly refreshed state.
 - Online and availability states remain distinct.
+
+Verification (2026-12-22):
+
+- Freshness uses the expiring Redis marker; nearby discovery independently rechecks it, so stale riders are excluded even while GEO membership remains.
+- A fresh location update restores eligibility after expiry (verified with Awaitility, no arbitrary sleep for async behavior).
+- Scheduled cleanup removes stale GEO and last-seen members through one atomic Lua script that rechecks the latest accepted update; a rider refreshed after the cutoff is never removed.
+- Candidate eligibility combines Redis freshness with authoritative database enablement, availability and remaining capacity in one bounded batch query, ordered nearest first.
+- Online (fresh location) and available (explicit preference) remain distinct, verified by a fresh-location but unavailable rider.
+- `RiderLocationStoreIT`: 12 tests; `RiderEligibilityIT`: 4 tests. Full verify: 201 unit/MockMvc cases and 115 integration tests passed; coverage gates passed.
+- Milestone E gate (M3) verified.
 
 Milestone gate: M3 verified.
 
@@ -1570,7 +1580,7 @@ Update it together with the current execution pointer.
 | ACC-013 | Payment processing | P0 | VERIFIED |
 | ACC-014 | Redis location | P0 | VERIFIED |
 | ACC-015 | Rider APIs | P0 | VERIFIED |
-| ACC-016 | Offline detection | P0 | TODO |
+| ACC-016 | Offline detection | P0 | VERIFIED |
 | ACC-017 | Dispatch persistence | P0 | TODO |
 | ACC-018 | Stream messaging | P0 | TODO |
 | ACC-019 | Dispatch workers | P0 | TODO |
@@ -1883,6 +1893,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-015 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Numeric strings are coerced by Jackson (documented default); stale GEO cleanup is ACC-016
+```
+
+```text
+Task: ACC-016
+Status: VERIFIED
+Implementation: Freshness-based offline exclusion, atomic stale GEO cleanup and candidate eligibility.
+TDD: RED confirmed (cleanup stub and unfiltered candidate stub failed); GREEN after Lua cleanup and eligibility filtering
+Tests: Integration 115 passed (12 RiderLocationStoreIT, 4 RiderEligibilityIT); Unit 201 passed overall
+Integration: Real Redis 8.2 and PostgreSQL 17 via Testcontainers
+Concurrency: Cleanup rechecks latest accepted update atomically before removing a member
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-016 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---

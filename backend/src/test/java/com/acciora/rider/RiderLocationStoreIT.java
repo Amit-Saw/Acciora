@@ -153,6 +153,24 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldCleanStaleGeoMembersButNeverNewlyRefreshedOnes() throws InterruptedException {
+		UUID stale = UUID.randomUUID();
+		UUID refreshed = UUID.randomUUID();
+		store.update(stale, LAT, LNG, null, Duration.ofSeconds(60));
+		store.update(refreshed, LAT, LNG, null, Duration.ofSeconds(60));
+		Instant cutoff = Instant.now().plusMillis(50);
+		Thread.sleep(60);
+		store.update(refreshed, LAT, LNG, null, Duration.ofSeconds(60));
+
+		int removed = store.cleanup(cutoff, 100);
+
+		assertTrue(removed >= 1);
+		assertNull(redis.opsForZSet().score(lastSeenKey(), stale.toString()));
+		assertNotNull(redis.opsForZSet().score(lastSeenKey(), refreshed.toString()),
+				"cleanup must recheck the latest update before removal");
+	}
+
+	@Test
 	void shouldApplyConfiguredKeyNamespace() {
 		store.update(riderId, LAT, LNG, null, Duration.ofSeconds(60));
 

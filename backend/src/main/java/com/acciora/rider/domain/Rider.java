@@ -120,6 +120,10 @@ public class Rider {
 		return enabled;
 	}
 
+	public void disable() {
+		this.enabled = false;
+	}
+
 	public long getVersion() {
 		return version;
 	}

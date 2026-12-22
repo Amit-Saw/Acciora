@@ -20,5 +20,13 @@ public interface RiderLocationStore {
 
 	List<NearbyRider> findNearby(double latitude, double longitude, double radiusKm, int limit);
 
+	/**
+	 * Removes GEO and last-seen entries whose stored update is older than the
+	 * cutoff, rechecking the latest update so a newly refreshed rider is kept.
+	 *
+	 * @return number of members removed
+	 */
+	int cleanup(Instant cutoff, int batchSize);
+
 	void remove(UUID riderId);
 }

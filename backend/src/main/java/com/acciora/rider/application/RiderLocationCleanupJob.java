@@ -1,0 +1,39 @@
+package com.acciora.rider.application;
+
+import com.acciora.rider.location.RiderLocationProperties;
+import com.acciora.rider.location.RiderLocationStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+
+@Component
+public class RiderLocationCleanupJob {
+
+	private static final Logger log = LoggerFactory.getLogger(RiderLocationCleanupJob.class);
+
+	private static final int BATCH_SIZE = 500;
+
+	private final RiderLocationStore locations;
+
+	private final RiderLocationProperties properties;
+
+	private final Clock clock;
+
+	public RiderLocationCleanupJob(RiderLocationStore locations, RiderLocationProperties properties, Clock clock) {
+		this.locations = locations;
+		this.properties = properties;
+		this.clock = clock;
+	}
+
+	@Scheduled(fixedDelayString = "${acciora.rider-location.cleanup-interval-ms:30000}")
+	public void cleanStaleLocations() {
+		int removed = locations.cleanup(clock.instant().minusSeconds(properties.offlineThresholdSeconds()),
+				BATCH_SIZE);
+		if (removed > 0) {
+			log.debug("Removed {} stale rider GEO members", removed);
+		}
+	}
+}
