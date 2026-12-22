@@ -36,6 +36,7 @@ public class SecurityConfiguration {
 			RestAuthenticationEntryPoint authenticationEntryPoint,
 			RestAccessDeniedHandler accessDeniedHandler) throws Exception {
 		http
+				.cors(org.springframework.security.config.Customizer.withDefaults())
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(authorize -> authorize
@@ -61,6 +62,22 @@ public class SecurityConfiguration {
 	@Bean
 	PasswordEncoder passwordEncoder() {
 		return Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+	}
+
+	@Bean
+	org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {
+		org.springframework.web.cors.CorsConfiguration configuration =
+				new org.springframework.web.cors.CorsConfiguration();
+		configuration.setAllowedOrigins(properties.allowedOrigins());
+		configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
+		configuration.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type",
+				"Idempotency-Key", "X-Signature", "Accept"));
+		configuration.setMaxAge(java.time.Duration.ofMinutes(30));
+		org.springframework.web.cors.UrlBasedCorsConfigurationSource source =
+				new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+		// Includes the SSE tracking endpoint.
+		source.registerCorsConfiguration("/api/**", configuration);
+		return source;
 	}
 
 	@Bean
