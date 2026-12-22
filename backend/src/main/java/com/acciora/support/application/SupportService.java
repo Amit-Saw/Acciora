@@ -58,7 +58,13 @@ public class SupportService {
 		if (gateway != null) {
 			try {
 				AiSupportGateway.AiAnswer answer = invokeBounded(gateway, context, orderId, question);
-				return assemble(answer.text(), orderId, "AI_TOOL_CALLING", context, answer.toolsUsed());
+				if (!answer.toolsUsed().isEmpty()) {
+					return assemble(answer.text(), orderId, "AI_TOOL_CALLING", context, answer.toolsUsed());
+				}
+				if (orderId == null) {
+					return assemble(answer.text(), null, "AI_GENERAL", context, List.of());
+				}
+				log.warn("AI support returned an order-specific answer without tool evidence; using fallback");
 			}
 			catch (Exception exception) {
 				if (exception instanceof InterruptedException) {

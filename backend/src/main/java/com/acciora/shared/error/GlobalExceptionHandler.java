@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.ResponseEntity;
@@ -156,7 +157,8 @@ public class GlobalExceptionHandler {
 
 	private ResponseEntity<ErrorResponse> build(HttpServletRequest request, HttpStatus status, String code,
 			String message, List<ErrorResponse.Detail> details) {
-		return ResponseEntity.status(status).body(ErrorResponse.of(request, status.value(), code, message, details));
+		return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+				.body(ErrorResponse.of(request, status.value(), code, message, details));
 	}
 
 }

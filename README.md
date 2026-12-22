@@ -1618,13 +1618,14 @@ Provider selection remains subject to runtime compatibility and resource limits.
 
 | Resource | URL |
 |---|---|
-| Live frontend | Pending deployment |
-| Backend API | Pending deployment |
-| OpenAPI documentation | Pending deployment |
-| Health endpoint | Pending deployment |
-| GitHub repository | Pending publication |
+| Live frontend | https://acciora.vercel.app |
+| Backend API | https://acciora-backend.onrender.com |
+| OpenAPI documentation | https://acciora-backend.onrender.com/docs (UI access fix pending deployment) |
+| Health endpoint | https://acciora-backend.onrender.com/actuator/health |
+| GitHub repository | https://github.com/Amit-Saw/Acciora |
 
-Replace pending entries with verified public URLs.
+Deployment is not yet submission-ready: complete the checks below, including deployed SSE,
+AI and workload verification. The free Redis service has no persistence and permits eviction.
 
 ### Deployment Verification
 

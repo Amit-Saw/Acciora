@@ -109,14 +109,14 @@ Do not repeatedly reread completed task descriptions.
 
 | Field | Value |
 |---|---|
-| Active task | None |
+| Active task | ACC-044 |
 | Next task | ACC-044 |
-| Current milestone | Deployment and Submission (M7 live-AI gate remains blocked) |
+| Current milestone | Deployment and Submission |
 | Last verified task | ACC-043 (deployment preparation) |
-| Last confirmed commit | 3b37f37 (ACC-042; remote CI passed) |
-| Active blocker | None for backend; B-004 (hosting/SSE) and B-005/B-006 remain open for deployment |
-| CI status | ACC-042 passing (backend and frontend jobs); ACC-043 awaiting commit/push |
-| Deployment status | Not deployed |
+| Last confirmed commit | 79abc54 (backend and frontend CI passed) |
+| Active blocker | B-004 (deployed hosting/SSE and Redis durability); B-005/B-006 remain open |
+| CI status | CI passed for 79abc54; current changes not yet committed |
+| Deployment status | Frontend and backend live; end-to-end verification incomplete |
 | Owner decision pending | None for foundation |
 
 Update this section when meaningful progress occurs.
@@ -1664,7 +1664,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-043
-Status: TODO
+Status: IN_PROGRESS
 
 Scope:
 
@@ -1686,6 +1686,8 @@ Acceptance:
 - Evaluation actor generation works.
 - Background dispatch remains operational.
 - Real AI provider is accessible.
+
+Deployment investigation (2026-12-22): Vercel serves the frontend and its production bundle points to Render. Initial Render startup failed because local PostgreSQL credentials were configured for Neon; corrected credentials allowed all six Flyway migrations to complete. Render deployed commit 79abc54 after nearly eight minutes; public health and readiness are UP, CORS preflight and small evaluation actor generation succeeded, and browser-origin registration, login, identity and admin denial succeeded. A deployed one-order simulator smoke completed payment, dispatch, pickup and delivery in 51.8 seconds with zero reported integrity violations. An authorized SSE request received its snapshot and a live cancellation update; an unauthorized SSE request returned 500 because JSON error negotiation failed. A focused Gemini request executed `getOrderDetails` with actual order data in 19.2 seconds; a broader request timed out and fell back. A general model request succeeded but was mislabeled as tool calling despite using no tools. Local fixes for Swagger UI access, SSE error negotiation and AI source/grounding passed Maven clean verify (245 unit and 259 integration tests, coverage gates met) and isolated image startup; deployment verification is pending. Mandatory-scale workloads remain outstanding. The free Redis instance has persistence disabled and an allkeys-LRU eviction policy, so dispatch durability is not established. The Gemini key and evaluation webhook secret were exposed in prior session output and require coordinated rotation.
 
 ### ACC-045 — Final Evaluation and Submission Readiness
 
@@ -1853,7 +1855,7 @@ Update it together with the current execution pointer.
 | ACC-041 | AI and administration | P0 | DONE |
 | ACC-042 | Frontend acceptance | P0 | DONE |
 | ACC-043 | Deployment preparation | P0 | VERIFIED (B-004 hosting behavior unverified) |
-| ACC-044 | Live deployment | P0 | TODO |
+| ACC-044 | Live deployment | P0 | IN_PROGRESS |
 | ACC-045 | Final evaluation | P0 | TODO |
 | ACC-046 | Order batching | P1 | TODO |
 | ACC-047 | Surge-aware dispatch | P1 | TODO |

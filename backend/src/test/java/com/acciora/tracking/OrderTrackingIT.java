@@ -42,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,11 +110,16 @@ class OrderTrackingIT extends IntegrationTestSupport {
 	void shouldRejectUnauthorizedSubscriptions() throws Exception {
 		mvc.perform(get("/api/orders/{id}/track", order.getId())).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/orders/{id}/track", order.getId())
-						.header("Authorization", "Bearer " + otherCustomerToken))
-				.andExpect(status().isNotFound());
+						.header("Authorization", "Bearer " + otherCustomerToken)
+						.accept(MediaType.TEXT_EVENT_STREAM))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
 		mvc.perform(get("/api/orders/{id}/track", order.getId())
-						.header("Authorization", "Bearer " + strangerRiderToken))
-				.andExpect(status().isNotFound());
+						.header("Authorization", "Bearer " + strangerRiderToken)
+						.accept(MediaType.TEXT_EVENT_STREAM))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 	}
 
 	@Test

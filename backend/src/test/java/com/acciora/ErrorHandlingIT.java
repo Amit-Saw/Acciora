@@ -126,7 +126,14 @@ class ErrorHandlingIT extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.paths['/api/auth/login']").exists());
 
-		mockMvc.perform(get("/docs")).andExpect(status().is3xxRedirection());
+		mockMvc.perform(get("/docs"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(header().string("Location", "/swagger-ui/index.html"));
+		mockMvc.perform(get("/swagger-ui/index.html"))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("Swagger UI")));
+		mockMvc.perform(get("/swagger-ui/swagger-ui.css")).andExpect(status().isOk());
+		mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
 	}
 
 	private void register(String email) throws Exception {

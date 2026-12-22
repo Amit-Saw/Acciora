@@ -47,7 +47,8 @@ public class SecurityConfiguration {
 						// Permit the exact method/path so disabled mode returns 404.
 						.requestMatchers(HttpMethod.POST, "/api/eval/actors").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-						.requestMatchers("/docs", "/docs/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
+						.requestMatchers("/docs", "/docs/**", "/swagger-ui/**",
+								"/v3/api-docs", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
