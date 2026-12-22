@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-009 verified; feature work in progress |
+| Implementation status | ACC-001 to ACC-010 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-010 |
+| Next task | ACC-011 |
 | Current milestone | Orders and Lifecycle |
-| Last verified task | ACC-009 |
-| Last confirmed commit | 53b42d3 (ACC-008 checkpoint) |
+| Last verified task | ACC-010 |
+| Last confirmed commit | d82c26a (ACC-009 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -520,7 +520,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-009
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -536,6 +536,13 @@ Acceptance:
 - Unauthorized access is rejected.
 - Required id, status, and total fields are present.
 - Collection responses are bounded.
+
+Verification (2026-12-22):
+
+- GET /api/orders/{id} serves the owning customer, associated restaurant, assigned rider (once assignments exist) or admin; other actors receive a concealed 404 ORDER_NOT_FOUND.
+- GET /api/orders provides role-scoped listing with pagination (size capped at 100), status/payment/date filters and newest-first ordering; rider listing remains empty until assignments exist.
+- Responses keep mandatory id, status and total at the top level.
+- `OrderRetrievalIT`: 9 tests; full suite 64 integration tests pass.
 
 ### ACC-011 — Order Lifecycle and Cancellation
 
@@ -1501,7 +1508,7 @@ Update it together with the current execution pointer.
 | ACC-007 | Validation and errors | P0 | VERIFIED |
 | ACC-008 | Order persistence | P0 | VERIFIED |
 | ACC-009 | Idempotent creation | P0 | VERIFIED |
-| ACC-010 | Order retrieval | P0 | TODO |
+| ACC-010 | Order retrieval | P0 | VERIFIED |
 | ACC-011 | Order lifecycle | P0 | TODO |
 | ACC-012 | Webhook signatures | P0 | TODO |
 | ACC-013 | Payment processing | P0 | TODO |
@@ -1750,6 +1757,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-009 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-010
+Status: VERIFIED
+Implementation: Role-scoped order retrieval and listing with ownership enforcement.
+TDD: RED confirmed (7 of 9 retrieval tests failed before implementation); GREEN after implementation
+Tests: Unit 15 passed; Integration 64 passed (9 OrderRetrievalIT)
+Integration: Real PostgreSQL 17 via Testcontainers; MockMvc through full security chain
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-010 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Rider order visibility awaits assignment support in dispatch milestones
 ```
 
 ---

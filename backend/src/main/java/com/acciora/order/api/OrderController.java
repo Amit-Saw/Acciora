@@ -1,29 +1,47 @@
 package com.acciora.order.api;
 
 import com.acciora.order.api.dto.CreateOrderRequest;
+import com.acciora.order.api.dto.OrderPageResponse;
 import com.acciora.order.api.dto.OrderResponse;
 import com.acciora.order.application.OrderCreationResult;
+import com.acciora.order.application.OrderQueryService;
 import com.acciora.order.application.OrderService;
+import com.acciora.order.domain.OrderStatus;
+import com.acciora.order.domain.PaymentStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orders")
+@Validated
 public class OrderController {
 
 	private final OrderService orderService;
 
-	public OrderController(OrderService orderService) {
+	private final OrderQueryService orderQueryService;
+
+	public OrderController(OrderService orderService, OrderQueryService orderQueryService) {
 		this.orderService = orderService;
+		this.orderQueryService = orderQueryService;
 	}
 
 	@PostMapping
@@ -41,6 +59,23 @@ public class OrderController {
 		}
 
 		return builder.body(result.order());
+	}
+
+	@GetMapping("/{id}")
+	public OrderResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+		return orderQueryService.get(id, jwt);
+	}
+
+	@GetMapping
+	public OrderPageResponse list(
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+			@RequestParam(required = false) OrderStatus status,
+			@RequestParam(name = "payment_status", required = false) PaymentStatus paymentStatus,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+			@AuthenticationPrincipal Jwt jwt) {
+		return orderQueryService.list(jwt, page, size, status, paymentStatus, from, to);
 	}
 
 }
