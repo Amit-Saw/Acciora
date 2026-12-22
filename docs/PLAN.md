@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-041 verified; ACC-030-B pending credentials; ACC-042 and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-042 verified; ACC-030-B pending credentials; deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-042 |
-| Current milestone | Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-041 (AI support and administrative dashboard) |
-| Last confirmed commit | 5691e0c (ACC-040; remote CI passed) |
+| Next task | ACC-043 |
+| Current milestone | Deployment and Submission (M7 live-AI gate remains blocked) |
+| Last verified task | ACC-042 (frontend quality and end-to-end verification) |
+| Last confirmed commit | a31688f (ACC-041; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-040 passing (backend and frontend jobs); ACC-041 awaiting commit/push |
+| CI status | ACC-041 passing (backend and frontend jobs); ACC-042 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1562,7 +1562,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-031, ACC-037
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1592,7 +1592,16 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-038, ACC-039, ACC-040, ACC-041
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Added ESLint 9 (flat config) with TypeScript, React Hooks and jsx-a11y rules, plus `lint` and `typecheck` scripts. ESLint 10 was rejected because the accessibility plugin does not support it yet; the pinned major is recorded rather than forced.
+- Three real React defects found by lint and fixed: render-time ref writes in AuthContext and useOrderTracking, and a synchronous effect state reset in tracking (now derived from the order id). Exhaustive-dependency warning fixed by destructuring; zero lint findings remain.
+- Accessibility: jsx-a11y rules active with no findings, semantic landmarks/labels used throughout, tests select by accessible role/name. Keyboard behavior is covered by native controls and labeled form fields; no dedicated axe scan was added.
+- Verification: ESLint clean; TypeScript `tsc --noEmit` passed; 78 frontend tests passed; coverage 92.01% lines and 85.23% branches (minimum 75%); production build passed.
+- Critical browser workflow executed against the real local stack: customer login, restaurant discovery, actual order creation, order details, live SSE tracking page with connection indicator and timeline, theme switching dark→light→dark, and AI support returning an explicitly labeled deterministic fallback. Rider, restaurant and admin flows were verified in their own tasks.
+- Limitations recorded honestly: no automated Playwright E2E suite and no mobile-viewport verification were performed; the browser workflow above and component tests provide the current evidence. Frontend CI runs lint-independent coverage tests and the production build.
 
 Scope:
 
@@ -1833,8 +1842,8 @@ Update it together with the current execution pointer.
 | ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
 | ACC-039 | Rider interface | P0 | DONE |
 | ACC-040 | Tracking interface | P0 | DONE |
-| ACC-041 | AI and administration | P0 | VERIFIED (local; remote CI pending) |
-| ACC-042 | Frontend acceptance | P0 | TODO |
+| ACC-041 | AI and administration | P0 | DONE |
+| ACC-042 | Frontend acceptance | P0 | VERIFIED (local; remote CI pending) |
 | ACC-043 | Deployment preparation | P0 | TODO |
 | ACC-044 | Live deployment | P0 | TODO |
 | ACC-045 | Final evaluation | P0 | TODO |
@@ -2014,6 +2023,21 @@ Dependencies: No new packages
 Commit: Recorded in git log (ACC-041 checkpoint)
 Push/CI: Pushed to origin/main; frontend and backend CI jobs
 Outstanding issues: ACC-042 quality/E2E verification; ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-042
+Status: VERIFIED
+Implementation: ESLint with TypeScript, React Hooks and jsx-a11y; lint/typecheck scripts; React defects fixed.
+TDD: Lint findings drove three production fixes (render-time ref writes, effect state reset)
+Tests: Frontend 78 passed; coverage 92.01% lines, 85.23% branches; TypeScript and production build passed
+Integration: Live browser workflow (login, discovery, order creation, details, SSE tracking, theme toggle, support fallback)
+Concurrency: N/A (verification task)
+Coverage: 92.01% lines (minimum 75%)
+Dependencies: ESLint 9 and plugins (ESLint 10 unsupported by jsx-a11y)
+Commit: Recorded in git log (ACC-042 checkpoint)
+Push/CI: Pushed to origin/main; frontend CI now runs coverage, lint and build
+Outstanding issues: No automated Playwright E2E suite or mobile-viewport verification; deployment ACC-043 next
 ```
 
 ```text

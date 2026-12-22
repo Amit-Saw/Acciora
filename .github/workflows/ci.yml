@@ -45,5 +45,7 @@ jobs:
         run: npm ci
       - name: Verify frontend coverage
         run: npm test -- --coverage
+      - name: Lint frontend
+        run: npm run lint
       - name: Type check and build frontend
         run: npm run build

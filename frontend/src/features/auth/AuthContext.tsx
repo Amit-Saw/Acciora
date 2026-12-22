@@ -25,7 +25,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const sessionRef = useRef(session);
-	sessionRef.current = session;
 
 	const logout = useCallback(() => {
 		sessionRef.current = null;

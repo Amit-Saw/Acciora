@@ -12,17 +12,22 @@ export function useOrderTracking(orderId: string) {
 	const [state, setState] = useState<TrackingState>(initialTrackingState);
 	const [connection, setConnection] = useState<ConnectionState>("connecting");
 	const stateRef = useRef(state);
-	stateRef.current = state;
+
+	useEffect(() => {
+		stateRef.current = state;
+	}, [state]);
 
 	useEffect(() => {
 		if (!token || orderId === "") {
 			return;
 		}
-		setState(initialTrackingState);
 		const stream = startTrackingStream({
 			orderId,
 			token,
-			onEvent: event => setState(current => applyTrackingEvent(current, event)),
+			// A new order's first event starts from the initial state, never from
+			// the previous order's snapshot.
+			onEvent: event => setState(current => applyTrackingEvent(
+				current.orderId === orderId ? current : initialTrackingState, event)),
 			onConnection: setConnection,
 			isTerminal: () => stateRef.current.terminal,
 			onUnauthorized: notifyUnauthorized
@@ -30,5 +35,5 @@ export function useOrderTracking(orderId: string) {
 		return () => stream.close();
 	}, [orderId, token]);
 
-	return { state, connection };
+	return { state: state.orderId === orderId ? state : initialTrackingState, connection };
 }

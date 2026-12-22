@@ -16,6 +16,7 @@ export type LocationMode = "off" | "device" | "simulated";
 	const [lastSentAt, setLastSentAt] = useState<string | null>(null);
 	const [lastPosition, setLastPosition] = useState<{ lat: number; lng: number; source: LocationMode } | null>(null);
 	const inFlight = useRef(false);
+	const { lat: simulatedLat, lng: simulatedLng } = simulated;
 
 	useEffect(() => {
 		if (mode === "off" || riderId === "") {
@@ -29,7 +30,8 @@ export type LocationMode = "off" | "device" | "simulated";
 			}
 			inFlight.current = true;
 			try {
-				const position = mode === "device" ? await devicePosition() : simulatedPosition(simulated);
+				const position = mode === "device" ? await devicePosition()
+					: simulatedPosition({ lat: simulatedLat, lng: simulatedLng });
 				if (cancelled) {
 					return;
 				}
@@ -62,7 +64,7 @@ export type LocationMode = "off" | "device" | "simulated";
 			cancelled = true;
 			clearInterval(timer);
 		};
-	}, [mode, riderId, simulated.lat, simulated.lng, intervalMs]);
+	}, [mode, riderId, simulatedLat, simulatedLng, intervalMs]);
 
 	return {
 		mode,
