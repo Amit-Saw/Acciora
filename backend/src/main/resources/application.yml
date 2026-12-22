@@ -25,6 +25,8 @@ acciora:
   payment-webhook:
     secret: ${PAYMENT_WEBHOOK_SECRET:}
     tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
+  rider-location:
+    key-prefix: "${REDIS_NAMESPACE:acciora:local}:"
 
 springdoc:
   swagger-ui:

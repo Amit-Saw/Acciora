@@ -49,6 +49,11 @@ class PaymentWebhookIT extends PaymentTestSupport {
 				.andExpect(jsonPath("$.code").value("PAYMENT_EVENT_CONFLICT"));
 		send(payload(prefix, otherOrderId, "450.00")).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("PAYMENT_EVENT_CONFLICT"));
+		String ignoredThenSupported = "{\"id\":\"" + prefix + "-reused\",\"type\":\"payment.failed\"}";
+		send(ignoredThenSupported).andExpect(status().isOk());
+		send("{\"id\":\"" + prefix + "-reused\",\"type\":\"payment.succeeded\",\"data\":{\"order_id\":\""
+				+ orderId + "\",\"amount\":450.00}}").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("PAYMENT_EVENT_CONFLICT"));
 		assertEquals(1, count("payments"));
 		assertEquals("PENDING", jdbc.queryForObject("SELECT payment_status FROM orders WHERE id = ?",
 				String.class, otherOrderId));

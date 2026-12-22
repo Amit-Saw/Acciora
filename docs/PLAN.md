@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 verified; ACC-011, ACC-012 and ACC-013 verified for their independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-014 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-014 |
+| Next task | ACC-015 |
 | Current milestone | Rider Location and Availability |
-| Last verified task | ACC-013 |
-| Last confirmed commit | 58b3016 (ACC-012-A; remote CI passed) |
+| Last verified task | ACC-014 |
+| Last confirmed commit | e29a8ec (ACC-013; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -669,7 +669,7 @@ Milestone gate: M6 verified.
 
 Priority: P0
 Dependencies: ACC-003, ACC-004
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -685,6 +685,16 @@ Acceptance:
 - Nearby rider queries work.
 - Stale updates cannot overwrite newer state.
 - Partial location updates are prevented.
+
+Verification (2026-12-22):
+
+- Redis-backed RiderLocationStore implemented with one atomic Lua update touching location hash, GEO index, per-rider sequence, freshness marker and last-seen index together.
+- Coordinates and metadata round-trip; nearby searches return riders inside the radius with distances and exclude riders whose freshness marker expired.
+- A stale client timestamp is rejected without partially overwriting the stored hash; sequences increase monotonically.
+- Riders outside the Redis GEO latitude limit keep valid metadata without being silently clamped into GEO.
+- Removal clears all rider keys; namespace prefix is configurable and verified.
+- `RiderLocationStoreIT`: 10 tests against real Redis 8.2 (Testcontainers) and PostgreSQL. Full verify: 201 unit/MockMvc cases and 102 integration tests passed; coverage gates passed.
+- Stale GEO member cleanup remains part of ACC-016 as planned.
 
 ### ACC-015 — Rider Location and Availability APIs
 
@@ -1548,7 +1558,7 @@ Update it together with the current execution pointer.
 | ACC-011 | Order lifecycle | P0 | IN_PROGRESS |
 | ACC-012 | Webhook signatures | P0 | VERIFIED |
 | ACC-013 | Payment processing | P0 | VERIFIED |
-| ACC-014 | Redis location | P0 | TODO |
+| ACC-014 | Redis location | P0 | VERIFIED |
 | ACC-015 | Rider APIs | P0 | TODO |
 | ACC-016 | Offline detection | P0 | TODO |
 | ACC-017 | Dispatch persistence | P0 | TODO |
@@ -1835,6 +1845,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-013 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None for M6 scope; real payment gateways and refunds remain out of scope
+```
+
+```text
+Task: ACC-014
+Status: VERIFIED
+Implementation: Atomic Redis GEO location store with metadata, sequence, freshness and namespace handling.
+TDD: RED confirmed (9 errors: no store bean); GREEN after Lua-backed implementation
+Tests: Integration 102 passed (10 RiderLocationStoreIT); Unit 201 passed overall
+Integration: Real Redis 8.2 and PostgreSQL 17 via Testcontainers
+Concurrency: Atomic multi-key update via server-side Lua script
+Coverage: JaCoCo check passed after adding validation-path tests
+Commit: Recorded in git log (ACC-014 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Stale GEO cleanup is implemented with ACC-016
 ```
 
 ---
