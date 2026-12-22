@@ -9,11 +9,9 @@ import com.acciora.restaurant.domain.Restaurant;
 import com.acciora.restaurant.persistence.RestaurantRepository;
 import com.acciora.rider.domain.Rider;
 import com.acciora.rider.persistence.RiderRepository;
-import com.acciora.testsupport.TestcontainersConfiguration;
+import com.acciora.testsupport.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
 @Transactional
-class ActorPersistenceIT {
+class ActorPersistenceIT extends IntegrationTestSupport {
 
 	@Autowired
 	private UserRepository userRepository;

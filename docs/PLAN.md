@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-004 verified; feature work not started |
+| Implementation status | ACC-001 to ACC-005 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-005 |
+| Next task | ACC-006 |
 | Current milestone | Authentication and Actors |
-| Last verified task | ACC-004 |
-| Last confirmed commit | 8c5ca7d (CI fix) |
+| Last verified task | ACC-005 |
+| Last confirmed commit | 5bfda11 (ACC-004 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -360,7 +360,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-004
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -378,6 +378,14 @@ Acceptance:
 - Passwords are securely hashed.
 - Public privileged registration is prevented.
 - JWT claims identify the correct actor.
+
+Verification (2026-12-22):
+
+- `POST /api/auth/register` creates a customer user and profile with Argon2id password hashing; privileged role requests return 403.
+- `POST /api/auth/login` issues HS256 JWT with sub, role, actor_id, iss, jti and exp claims; unknown email and wrong password both return generic 401.
+- `GET /api/auth/me` returns the authenticated actor identity and rejects missing tokens.
+- `AuthApiIT`: 9 contract integration tests pass against real PostgreSQL; email normalization verified in persistence.
+- JWT secret comes from environment configuration and is validated at startup; tests use a runtime-generated secret, never a committed key.
 
 ### ACC-006 — Authorization and Ownership
 
@@ -1456,7 +1464,7 @@ Update it together with the current execution pointer.
 | ACC-002 | Backend initialization | P0 | VERIFIED |
 | ACC-003 | Infrastructure and quality | P0 | VERIFIED |
 | ACC-004 | Actor persistence | P0 | VERIFIED |
-| ACC-005 | Registration and login | P0 | TODO |
+| ACC-005 | Registration and login | P0 | VERIFIED |
 | ACC-006 | Authorization | P0 | TODO |
 | ACC-007 | Validation and errors | P0 | TODO |
 | ACC-008 | Order persistence | P0 | TODO |
@@ -1638,6 +1646,20 @@ Integration: Real PostgreSQL 17 via Testcontainers
 Concurrency: N/A
 Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-004 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
+```
+
+```text
+Task: ACC-005
+Status: VERIFIED
+Implementation: Customer registration, Argon2id hashing, login with JWT issuance, current-user endpoint and stateless resource-server security.
+TDD: RED confirmed (missing JwtDecoder and endpoints); GREEN with implementation; REFACTOR removed redundant httpBasic
+Tests: Unit 10 passed; Integration 9 passed (AuthApiIT)
+Integration: Real PostgreSQL 17 via Testcontainers; MockMvc through full security filter chain
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-005 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
 ```
