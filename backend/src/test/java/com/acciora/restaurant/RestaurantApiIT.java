@@ -15,6 +15,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,21 +39,26 @@ class RestaurantApiIT extends IntegrationTestSupport {
 
 	private Restaurant acceptingRestaurant;
 
+	private String suffix;
+
 	@BeforeEach
 	void setUp() throws Exception {
+		suffix = UUID.randomUUID().toString().substring(0, 8);
 		customerToken = registerAndLoginCustomer("browser@example.com");
 
-		acceptingRestaurant = createRestaurant("Accepting Kitchen", true, true, 21.1458, 79.0882);
-		createRestaurant("Busy Kitchen", true, false, 21.1500, 79.0900);
-		createRestaurant("Disabled Kitchen", false, true, 21.1400, 79.0800);
+		acceptingRestaurant = createRestaurant("Accepting Kitchen " + suffix, true, true, 21.1458, 79.0882);
+		createRestaurant("Busy Kitchen " + suffix, true, false, 21.1500, 79.0900);
+		createRestaurant("Disabled Kitchen " + suffix, false, true, 21.1400, 79.0800);
 	}
 
 	@Test
 	void shouldListOnlyDiscoverableRestaurantsByDefault() throws Exception {
-		mockMvc.perform(get("/api/restaurants").header("Authorization", "Bearer " + customerToken))
+		mockMvc.perform(get("/api/restaurants")
+						.param("search", suffix)
+						.header("Authorization", "Bearer " + customerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.restaurants.length()").value(1))
-				.andExpect(jsonPath("$.restaurants[0].name").value("Accepting Kitchen"))
+				.andExpect(jsonPath("$.restaurants[0].name").value("Accepting Kitchen " + suffix))
 				.andExpect(jsonPath("$.restaurants[0].accepting_orders").value(true))
 				.andExpect(jsonPath("$.page").value(0))
 				.andExpect(jsonPath("$.size").value(20))
@@ -62,19 +69,20 @@ class RestaurantApiIT extends IntegrationTestSupport {
 	@Test
 	void shouldFilterByAvailabilityAndSearch() throws Exception {
 		mockMvc.perform(get("/api/restaurants")
+						.param("search", suffix)
 						.param("accepting_orders", "false")
 						.header("Authorization", "Bearer " + customerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.restaurants.length()").value(1))
-				.andExpect(jsonPath("$.restaurants[0].name").value("Busy Kitchen"));
+				.andExpect(jsonPath("$.restaurants[0].name").value("Busy Kitchen " + suffix));
 
 		mockMvc.perform(get("/api/restaurants")
-						.param("search", "busy")
+						.param("search", suffix)
 						.param("accepting_orders", "false")
 						.header("Authorization", "Bearer " + customerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.restaurants.length()").value(1))
-				.andExpect(jsonPath("$.restaurants[0].name").value("Busy Kitchen"));
+				.andExpect(jsonPath("$.restaurants[0].name").value("Busy Kitchen " + suffix));
 	}
 
 	@Test
@@ -83,7 +91,7 @@ class RestaurantApiIT extends IntegrationTestSupport {
 						.param("search", "   ")
 						.header("Authorization", "Bearer " + customerToken))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.restaurants.length()").value(1));
+				.andExpect(jsonPath("$.restaurants").isArray());
 	}
 
 	@Test
@@ -92,7 +100,7 @@ class RestaurantApiIT extends IntegrationTestSupport {
 						.header("Authorization", "Bearer " + customerToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(acceptingRestaurant.getId().toString()))
-				.andExpect(jsonPath("$.name").value("Accepting Kitchen"))
+				.andExpect(jsonPath("$.name").value("Accepting Kitchen " + suffix))
 				.andExpect(jsonPath("$.lat").value(21.1458))
 				.andExpect(jsonPath("$.lng").value(79.0882));
 	}

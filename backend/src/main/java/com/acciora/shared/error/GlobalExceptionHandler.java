@@ -62,6 +62,19 @@ public class GlobalExceptionHandler {
 				"You do not have permission to perform this operation.");
 	}
 
+	@ExceptionHandler(InvalidRequestException.class)
+	ResponseEntity<ErrorResponse> handleInvalidRequest(InvalidRequestException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", exception.getMessage(),
+				exception.getDetails());
+	}
+
+	@ExceptionHandler(BusinessConflictException.class)
+	ResponseEntity<ErrorResponse> handleBusinessConflict(BusinessConflictException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.CONFLICT, exception.getCode(), exception.getMessage());
+	}
+
 	@ExceptionHandler(ResourceNotFoundException.class)
 	ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException exception,
 			HttpServletRequest request) {

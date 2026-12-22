@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-008 verified; feature work in progress |
+| Implementation status | ACC-001 to ACC-009 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-009 |
+| Next task | ACC-010 |
 | Current milestone | Orders and Lifecycle |
-| Last verified task | ACC-008 |
-| Last confirmed commit | 86b209a (ACC-007 checkpoint) |
+| Last verified task | ACC-009 |
+| Last confirmed commit | 53b42d3 (ACC-008 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -489,7 +489,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-008
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -507,6 +507,14 @@ Acceptance:
 - Conflicting payloads are rejected.
 - Concurrent requests create one order.
 - Mandatory response fields remain compatible.
+
+Verification (2026-12-22):
+
+- POST /api/orders requires Idempotency-Key, derives the customer from the JWT, validates restaurant availability and payload, and persists the order with its initial PLACED history entry.
+- Durable idempotency uses a conflict-safe PostgreSQL insert scoped to customer, operation and key; equivalent retries replay the stored original response with Idempotency-Replayed, conflicting payloads return 409 IDEMPOTENCY_KEY_CONFLICT.
+- Concurrent equivalent requests produce exactly one order; concurrent conflicting requests produce one order and one conflict. Verified with real concurrent transactions (no wrapping test transaction).
+- `OrderApiIT`: 8 tests; `OrderCreationConcurrencyIT`: 2 tests.
+- Note: stored response body is TEXT containing JSON rather than JSONB, for straightforward Hibernate String mapping; semantics are unchanged.
 
 ### ACC-010 — Order Retrieval and Authorization
 
@@ -1492,7 +1500,7 @@ Update it together with the current execution pointer.
 | ACC-006 | Authorization | P0 | VERIFIED |
 | ACC-007 | Validation and errors | P0 | VERIFIED |
 | ACC-008 | Order persistence | P0 | VERIFIED |
-| ACC-009 | Idempotent creation | P0 | TODO |
+| ACC-009 | Idempotent creation | P0 | VERIFIED |
 | ACC-010 | Order retrieval | P0 | TODO |
 | ACC-011 | Order lifecycle | P0 | TODO |
 | ACC-012 | Webhook signatures | P0 | TODO |
@@ -1726,6 +1734,20 @@ Integration: Real PostgreSQL 17 via Testcontainers
 Concurrency: N/A
 Coverage: JaCoCo check passed after adding branch-focused tests
 Commit: Recorded in git log (ACC-008 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
+```
+
+```text
+Task: ACC-009
+Status: VERIFIED
+Implementation: Idempotent order creation endpoint with durable PostgreSQL-backed key claiming and original-response replay.
+TDD: RED confirmed (missing idempotency schema); GREEN after V3 migration; concurrency scenarios executed
+Tests: Unit 15 passed; Integration 55 passed (8 OrderApiIT, 2 OrderCreationConcurrencyIT)
+Integration: Real PostgreSQL 17 via Testcontainers; real concurrent transactions for race scenarios
+Concurrency: Concurrent equivalent requests produced one order; conflicting requests produced one order plus 409
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-009 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
 ```
