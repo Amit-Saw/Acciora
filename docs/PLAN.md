@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-027 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-028 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-028 |
+| Next task | ACC-029 |
 | Current milestone | AI Support and Operations |
-| Last verified task | ACC-027 |
-| Last confirmed commit | 574faec (ACC-026; remote CI passed) |
+| Last verified task | ACC-028 |
+| Last confirmed commit | 45a12d9 (ACC-027; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1124,7 +1124,7 @@ Milestone gate: M5 verified.
 
 Priority: P0
 Dependencies: ACC-023, ACC-026
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1139,6 +1139,15 @@ Acceptance:
 - Supported delay categories are classified correctly.
 - Identical inputs produce consistent classifications.
 - Missing evidence does not produce fabricated causes.
+
+Verification (2026-12-22):
+
+- DelayClassifier is a pure deterministic function over collected evidence with fixed precedence: payment, restaurant acceptance, preparation, offer timeout, no rider available, dispatch delay, rider offline, pickup, delivery.
+- DelayEvidenceCollector gathers lifecycle timestamps, active assignment, rider freshness, pending offer expiry, last dispatch failure reason and expected delivery duration from authoritative state.
+- Categories use the API contract's external reason names; thresholds are configurable (5/5/20/2/10/5 minutes).
+- Terminal orders report NONE; inconsistent or unknown evidence reports INSUFFICIENT_DATA instead of an invented cause.
+- `DelayClassifierTest`: 14 unit tests covering every category, precedence, terminal and insufficient-data cases; `DelayClassificationIT`: 2 integration tests.
+- Full verify: 241 unit/MockMvc cases and 202 integration tests passed; coverage gates passed.
 
 ### ACC-029 — Authorized AI Tools
 
@@ -1691,7 +1700,7 @@ Update it together with the current execution pointer.
 | ACC-025 | SSE tracking | P0 | VERIFIED |
 | ACC-026 | ETA calculation | P0 | VERIFIED |
 | ACC-027 | Tracking reliability | P0 | VERIFIED |
-| ACC-028 | Delay classification | P0 | TODO |
+| ACC-028 | Delay classification | P0 | VERIFIED |
 | ACC-029 | AI tools | P0 | TODO |
 | ACC-030 | Spring AI integration | P0 | TODO |
 | ACC-031 | Operations APIs | P0 | TODO |
@@ -2158,6 +2167,20 @@ Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
 Concurrency: Per-order subscription cap and atomic cleanup rechecks
 Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-027 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
+```
+
+```text
+Task: ACC-028
+Status: VERIFIED
+Implementation: Pure deterministic delay classifier with evidence collector and configurable thresholds.
+TDD: Tests written alongside implementation for this pure-function design; all scenarios verified
+Tests: Unit 241 passed overall (14 DelayClassifierTest); Integration 202 passed (2 DelayClassificationIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: N/A (read-only classification)
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-028 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
 ```

@@ -48,6 +48,13 @@ acciora:
     average-speed-kmh: ${ETA_AVERAGE_SPEED_KMH:25}
     preparation-minutes: ${ETA_PREPARATION_MINUTES:15}
     pickup-buffer-minutes: ${ETA_PICKUP_BUFFER_MINUTES:2}
+  delay:
+    payment-pending-minutes: ${DELAY_PAYMENT_PENDING_MINUTES:5}
+    acceptance-minutes: ${DELAY_ACCEPTANCE_MINUTES:5}
+    preparation-minutes: ${DELAY_PREPARATION_MINUTES:20}
+    assignment-minutes: ${DELAY_ASSIGNMENT_MINUTES:2}
+    pickup-minutes: ${DELAY_PICKUP_MINUTES:10}
+    delivery-grace-minutes: ${DELAY_DELIVERY_GRACE_MINUTES:5}
 
 springdoc:
   swagger-ui:

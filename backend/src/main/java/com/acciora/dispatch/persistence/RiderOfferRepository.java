@@ -30,6 +30,8 @@ public interface RiderOfferRepository extends JpaRepository<RiderOffer, UUID> {
 	@Query("select o from RiderOffer o where o.id = :id")
 	Optional<RiderOffer> findByIdForUpdate(@Param("id") UUID id);
 
+	Optional<RiderOffer> findByOrderIdAndStatus(UUID orderId, OfferStatus status);
+
 	interface OfferReference {
 
 		UUID getRiderId();

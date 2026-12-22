@@ -56,7 +56,7 @@ public class EtaCalculator {
 		return new EtaEstimate(availability, rounded, now.plusSeconds(rounded * 60L), EtaEstimate.METHOD, now);
 	}
 
-	double travelMinutes(double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
+	public double travelMinutes(double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
 		double roadKm = haversineKm(fromLatitude, fromLongitude, toLatitude, toLongitude) * properties.roadFactor();
 		return roadKm / properties.averageSpeedKmh() * 60;
 	}

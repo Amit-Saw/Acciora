@@ -16,4 +16,6 @@ public interface DispatchJobRepository extends JpaRepository<DispatchJob, UUID> 
 	@Query("select j from DispatchJob j where j.id = :id")
 	Optional<DispatchJob> findByIdForUpdate(@Param("id") UUID id);
 
+	Optional<DispatchJob> findByOrderId(UUID orderId);
+
 }
