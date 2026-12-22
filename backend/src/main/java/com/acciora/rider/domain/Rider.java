@@ -116,6 +116,14 @@ public class Rider {
 		this.available = available;
 	}
 
+	public void consumeCapacity() {
+		if (activeAssignments >= capacity) {
+			throw new com.acciora.shared.error.BusinessConflictException("RIDER_CAPACITY_EXCEEDED",
+					"The rider has no remaining capacity.");
+		}
+		this.activeAssignments++;
+	}
+
 	public boolean isEnabled() {
 		return enabled;
 	}

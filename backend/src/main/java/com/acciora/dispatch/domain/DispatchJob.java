@@ -114,6 +114,12 @@ public class DispatchJob {
 		return leaseToken;
 	}
 
+	public void markAssigned(Instant now) {
+		this.status = DispatchJobStatus.ASSIGNED;
+		this.nextAttemptAt = null;
+		this.updatedAt = now;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-021 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-022 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-022 |
+| Next task | ACC-023 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-021 |
-| Last confirmed commit | bd54f8c (ACC-020; remote CI passed) |
+| Last verified task | ACC-022 |
+| Last confirmed commit | e412168 (ACC-021; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -923,7 +923,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-021
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -941,6 +941,16 @@ Acceptance:
 - Competing accepts cannot double-assign orders.
 - Rider capacity cannot be exceeded.
 - Successful replays do not create duplicate assignments.
+
+Verification (2026-12-22):
+
+- Acceptance acquires locks in the canonical order (order, rider, dispatch job, offer) and revalidates ownership, pending state, expiration with a fresh time reading, order state, assignment uniqueness, rider availability/freshness and capacity after the locks.
+- Valid offers create an ACTIVE assignment, consume rider capacity under the rider lock, mark the offer accepted and the job assigned, and persist a RIDER_ASSIGNED outbox event atomically; the active-assignment partial unique index remains the final safeguard.
+- Successful replays return the same assignment without new effects.
+- Real concurrent transactions verify: duplicate concurrent accepts produce one assignment; two accepts by a capacity-one rider produce one success and one capacity conflict; an acceptance that waits past offer expiry is rejected.
+- A stale-entity race found in development (pre-lock read caching the offer) was fixed by using an identifier projection before locking; the race test now passes.
+- `OfferAcceptanceIT`: 10 tests; `OfferAcceptanceConcurrencyIT`: 3 tests. Full verify: 210 unit/MockMvc cases and 172 integration tests passed; coverage gates passed.
+- Assigned-rider pickup/delivery and capacity release remain ACC-023 (ACC-011-B stays open until then).
 
 ### ACC-023 — Assignment Lifecycle and Capacity Release
 
@@ -1629,7 +1639,7 @@ Update it together with the current execution pointer.
 | ACC-019 | Dispatch workers | P0 | VERIFIED |
 | ACC-020 | Candidate selection | P0 | VERIFIED |
 | ACC-021 | Offer expiration | P0 | VERIFIED |
-| ACC-022 | Offer acceptance | P0 | TODO |
+| ACC-022 | Offer acceptance | P0 | VERIFIED |
 | ACC-023 | Assignment lifecycle | P0 | TODO |
 | ACC-024 | Tracking events | P0 | TODO |
 | ACC-025 | SSE tracking | P0 | TODO |
@@ -2020,6 +2030,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-021 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-022
+Status: VERIFIED
+Implementation: Atomic offer acceptance with canonical lock ordering, fresh expiration validation and capacity consumption.
+TDD: RED confirmed (12 failures across the two new ITs); GREEN after the projection fix and test corrections
+Tests: Unit 210 passed overall; Integration 172 passed (10 OfferAcceptanceIT, 3 OfferAcceptanceConcurrencyIT)
+Integration: Real PostgreSQL 17 via Testcontainers with real concurrent transactions
+Concurrency: Duplicate accepts produced one assignment; capacity contention produced one success and one conflict; late acceptance after lock wait rejected
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-022 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Assignment lifecycle and capacity release remain ACC-023
 ```
 
 ---
