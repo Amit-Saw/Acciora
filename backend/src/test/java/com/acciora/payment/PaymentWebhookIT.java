@@ -135,6 +135,13 @@ class PaymentWebhookIT extends PaymentTestSupport {
 	}
 
 	@Test
+	void shouldRejectSignedEmptyBody() throws Exception {
+		send("").andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("INVALID_WEBHOOK_SIGNATURE"));
+		assertEquals(0, count("payments"));
+	}
+
+	@Test
 	void shouldRejectCurrencyMismatch() throws Exception {
 		String usd = payload().replace("\"amount\":450.00", "\"amount\":450.00,\"currency\":\"USD\"");
 		send(usd).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PAYMENT_AMOUNT_MISMATCH"));

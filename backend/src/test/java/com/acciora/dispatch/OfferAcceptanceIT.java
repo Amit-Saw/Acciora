@@ -133,6 +133,17 @@ class OfferAcceptanceIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldRejectNonPendingOffer() throws Exception {
+		jdbc.update("UPDATE rider_offers SET status = 'EXPIRED' WHERE id = ?", offer.getId());
+		entityManager.clear();
+
+		accept(riderToken, offer.getId()).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("OFFER_NOT_PENDING"));
+
+		assertEquals(0, assignments.count());
+	}
+
+	@Test
 	void shouldRejectExpiredOffer() throws Exception {
 		jdbc.update(
 				"UPDATE rider_offers SET created_at = now() - interval '60 seconds', expires_at = now() - interval '1 second' WHERE id = ?",
