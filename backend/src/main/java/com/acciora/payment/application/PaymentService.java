@@ -142,7 +142,7 @@ public class PaymentService {
 	}
 
 	private PaymentWebhookEvent parse(byte[] rawBody) {
-		if (rawBody == null || rawBody.length == 0) {
+		if (rawBody.length == 0) {
 			throw new MalformedRequestException("The payment event body is missing.");
 		}
 		try {
