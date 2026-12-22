@@ -39,8 +39,8 @@ Do not treat this document as a replacement for detailed specifications.
 | Development methodology | Requirement-level TDD |
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
-| Current phase | Initialization |
-| Implementation status | Not started |
+| Current phase | Foundation implementation |
+| Implementation status | ACC-001 and ACC-002 verified; feature work not started |
 
 Update status only when supported by actual repository evidence.
 
@@ -109,15 +109,15 @@ Do not repeatedly reread completed task descriptions.
 
 | Field | Value |
 |---|---|
-| Active task | ACC-001 |
-| Next task | ACC-002 |
+| Active task | None |
+| Next task | ACC-003 |
 | Current milestone | Foundation |
-| Last verified task | None |
-| Last confirmed commit | 0c2f271 (docs baseline) |
+| Last verified task | ACC-002 |
+| Last confirmed commit | fc89bcf (environment checkpoint) |
 | CI status | Not configured |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
-| Owner decision pending | Exact dependency compatibility verification (settled during ACC-002) |
+| Owner decision pending | None for foundation |
 
 Update this section when meaningful progress occurs.
 
@@ -215,7 +215,7 @@ Objective: Establish a reproducible development environment and verified applica
 
 Priority: P0
 Dependencies: None
-Status: IN_PROGRESS
+Status: VERIFIED
 
 Scope:
 
@@ -243,14 +243,17 @@ Verification progress (2026-12-22):
 - Node.js 24.24.0 and npm 11.21.3 verified.
 - Git 2.47.0 verified.
 - Docker Engine 27.4.0 and Compose 2.31.0 verified; container execution confirmed with hello-world (B-001 resolved).
-- Maven Wrapper compatibility and backend/frontend dependency resolution are verified during ACC-002 when the project skeleton exists.
-- AI provider model availability remains pending credentials (B-003).
+- Maven Wrapper compatibility and backend dependency resolution verified during ACC-002 (Spring Boot 4.1.4 build succeeded).
+- Frontend dependency resolution will be verified at ACC-037 when the frontend exists.
+- AI provider model availability remains pending credentials (B-003), which does not block foundation work.
+
+Result: VERIFIED for the toolchain and backend dependency gate.
 
 ### ACC-002 — Repository and Backend Initialization
 
 Priority: P0
 Dependencies: ACC-001
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -271,6 +274,14 @@ Acceptance:
 - Health endpoint responds.
 - Initial automated tests pass.
 - No secrets are committed.
+
+Verification (2026-12-22):
+
+- Spring Boot 4.1.4 Maven project created with Maven Wrapper; Java 25 build succeeds.
+- `mvnw.cmd test` passed: 1 test, 0 failures.
+- Application starts; `GET /actuator/health` returns status UP with liveness and readiness groups.
+- Local runtime profile configured; no secrets committed.
+- Note: Initializr emitted parent version `4.1.4.RELEASE`, which Maven Central does not publish; pinned to the published `4.1.4`.
 
 ### ACC-003 — Infrastructure and Quality Baseline
 
@@ -1423,8 +1434,8 @@ Update it together with the current execution pointer.
 
 | Task | Description | Priority | Status |
 |---|---|---|---|
-| ACC-001 | Environment verification | P0 | IN_PROGRESS |
-| ACC-002 | Backend initialization | P0 | TODO |
+| ACC-001 | Environment verification | P0 | VERIFIED |
+| ACC-002 | Backend initialization | P0 | VERIFIED |
 | ACC-003 | Infrastructure and quality | P0 | TODO |
 | ACC-004 | Actor persistence | P0 | TODO |
 | ACC-005 | Registration and login | P0 | TODO |
@@ -1557,7 +1568,33 @@ Do not create separate daily progress documents.
 
 ### Completed Task Evidence
 
-No implementation tasks have been verified yet.
+```text
+Task: ACC-001
+Status: VERIFIED
+Implementation: Toolchain and backend dependency gate verified.
+TDD: N/A (environment verification)
+Tests: N/A
+Integration: Docker hello-world executed successfully
+Concurrency: N/A
+Coverage: N/A
+Commit: fc89bcf (environment checkpoint)
+Push/CI: Pushed; CI not configured yet
+Outstanding issues: Frontend dependency gate deferred to ACC-037; AI availability tracked as B-003
+```
+
+```text
+Task: ACC-002
+Status: VERIFIED
+Implementation: Spring Boot 4.1.4 backend with Maven Wrapper, local profile and actuator health endpoint.
+TDD: Scaffold context-load test passes
+Tests: 1 passed, 0 failed
+Integration: Application started; /actuator/health returned UP
+Concurrency: N/A
+Coverage: N/A (configured in ACC-003)
+Commit: Recorded in git log (ACC-002 checkpoint)
+Push/CI: Pushed to origin/main; CI not configured yet
+Outstanding issues: None
+```
 
 ---
 
@@ -1566,7 +1603,7 @@ No implementation tasks have been verified yet.
 | ID | Blocker or verification item | Affected task | Status |
 |---|---|---|---|
 | B-001 | Docker hello-world result not confirmed | ACC-001 | RESOLVED (hello-world executed successfully, 2026-12-22) |
-| B-002 | Exact dependency compatibility not verified | ACC-001 | OPEN |
+| B-002 | Exact dependency compatibility not verified | ACC-001 | RESOLVED (Spring Boot 4.1.4 resolved from Maven Central; Maven Wrapper executes) |
 | B-003 | Live AI model and credentials not verified | ACC-030 | OPEN |
 | B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
 | B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN |
