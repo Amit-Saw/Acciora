@@ -164,6 +164,7 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 	static class HandlerConfiguration {
 
 		@Bean
+		@org.springframework.context.annotation.Primary
 		RecordingHandler recordingHandler() {
 			return new RecordingHandler();
 		}

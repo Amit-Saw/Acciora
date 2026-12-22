@@ -1,0 +1,73 @@
+package com.acciora.dispatch.application;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class DispatchJobStore {
+
+	private final JdbcTemplate jdbc;
+
+	public DispatchJobStore(JdbcTemplate jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	/**
+	 * Claims a job atomically. Only one worker can hold the lease; expired leases
+	 * from crashed workers become claimable and attempts are counted per claim.
+	 */
+	public Optional<DispatchJobClaim> claim(UUID orderId, UUID leaseToken, Instant now, Instant leaseUntil) {
+		return jdbc.query("""
+				UPDATE dispatch_jobs
+				SET status = 'PROCESSING', lease_token = ?, lease_until = ?,
+				    attempt_count = attempt_count + 1, last_attempt_at = ?, updated_at = ?
+				WHERE order_id = ?
+				  AND (status IN ('PENDING', 'WAITING_FOR_RIDER')
+				       OR (status = 'PROCESSING' AND lease_until < ?))
+				RETURNING id, order_id, attempt_count, lease_token
+				""",
+				(resultSet, index) -> new DispatchJobClaim(resultSet.getObject("id", UUID.class),
+						resultSet.getObject("order_id", UUID.class), resultSet.getInt("attempt_count"),
+						resultSet.getObject("lease_token", UUID.class)),
+				leaseToken, Timestamp.from(leaseUntil), Timestamp.from(now), Timestamp.from(now), orderId,
+				Timestamp.from(now)).stream().findFirst();
+	}
+
+	/**
+	 * Releases an owned claim for a later retry. The lease token comparison makes
+	 * a stale worker's write impossible after its lease has been reclaimed.
+	 */
+	public boolean releaseForRetry(UUID jobId, UUID leaseToken, Instant nextAttemptAt, String reason, Instant now) {
+		return jdbc.update("""
+				UPDATE dispatch_jobs
+				SET status = 'WAITING_FOR_RIDER', lease_token = NULL, lease_until = NULL,
+				    next_attempt_at = ?, last_failure_reason = ?, updated_at = ?
+				WHERE id = ? AND lease_token = ?
+				""", Timestamp.from(nextAttemptAt), reason, Timestamp.from(now), jobId, leaseToken) == 1;
+	}
+
+	public int recoverExpiredLeases(Instant now) {
+		return jdbc.update("""
+				UPDATE dispatch_jobs
+				SET status = 'PENDING', lease_token = NULL, lease_until = NULL,
+				    next_attempt_at = ?, updated_at = ?
+				WHERE status = 'PROCESSING' AND lease_until < ?
+				""", Timestamp.from(now), Timestamp.from(now), Timestamp.from(now));
+	}
+
+	public List<UUID> findDueOrderIds(Instant now, int limit) {
+		return jdbc.query("""
+				SELECT order_id FROM dispatch_jobs
+				WHERE status IN ('PENDING', 'WAITING_FOR_RIDER')
+				  AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+				ORDER BY updated_at
+				LIMIT ?
+				""", (resultSet, index) -> resultSet.getObject("order_id", UUID.class), Timestamp.from(now), limit);
+	}
+}

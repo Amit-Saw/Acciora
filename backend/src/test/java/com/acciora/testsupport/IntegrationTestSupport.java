@@ -28,6 +28,7 @@ public abstract class IntegrationTestSupport {
 		// Keep scheduled workers out of tests: each scenario drives its component explicitly.
 		registry.add("acciora.outbox.poll-interval-ms", () -> "3600000");
 		registry.add("acciora.dispatch.consume-interval-ms", () -> "3600000");
+		registry.add("acciora.dispatch.recovery-interval-ms", () -> "3600000");
 		registry.add("acciora.rider-location.cleanup-interval-ms", () -> "3600000");
 	}
 

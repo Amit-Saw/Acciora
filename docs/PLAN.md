@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-018 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-019 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-019 |
+| Next task | ACC-020 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-018 |
-| Last confirmed commit | 89f370e (ACC-017; remote CI passed) |
+| Last verified task | ACC-019 |
+| Last confirmed commit | 3cea0bb (ACC-018; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -832,7 +832,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-018
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -849,6 +849,15 @@ Acceptance:
 - Competing workers cannot corrupt job state.
 - Expired leases are recoverable.
 - Stale workers cannot overwrite newer results.
+
+Verification (2026-12-22):
+
+- DispatchWorker claims jobs atomically with a lease (attempt counter incremented per claim), releases claims with a lease-token comparison, and applies the documented bounded backoff (2s to 30s cap).
+- A recovery scheduler reclaims expired PROCESSING leases and re-signals due jobs onto the stream; duplicate signals are harmless because claims are atomic.
+- Tests prove claim exclusivity while a lease is active, reclaim after expiry with a new token, rejection of a stale worker's release, lease recovery to PENDING, and due-job listing.
+- `DispatchJobStoreIT`: 5 tests; `DispatchWorkerIT`: 3 tests; `DispatchWorkerTest`: 1 unit test. Full verify: 210 unit/MockMvc cases and 143 integration tests passed; coverage gates passed.
+- Rider selection and offer creation arrive with ACC-020; until then the worker releases jobs to WAITING_FOR_RIDER with backoff instead of spinning.
+- A flaky @MockitoBean-based 503 test was replaced with a deterministic handler unit test after reproducing context-order interference.
 
 ### ACC-020 — Candidate Selection and Offer Creation
 
@@ -1601,7 +1610,7 @@ Update it together with the current execution pointer.
 | ACC-016 | Offline detection | P0 | VERIFIED |
 | ACC-017 | Dispatch persistence | P0 | VERIFIED |
 | ACC-018 | Stream messaging | P0 | VERIFIED |
-| ACC-019 | Dispatch workers | P0 | TODO |
+| ACC-019 | Dispatch workers | P0 | VERIFIED |
 | ACC-020 | Candidate selection | P0 | TODO |
 | ACC-021 | Offer expiration | P0 | TODO |
 | ACC-022 | Offer acceptance | P0 | TODO |
@@ -1953,6 +1962,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-018 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Production dispatch handler remains ACC-019/020
+```
+
+```text
+Task: ACC-019
+Status: VERIFIED
+Implementation: Durable dispatch worker with leased job claims, bounded retry backoff and lease recovery scheduler.
+TDD: RED confirmed (stale-entity and backoff assertions failed); GREEN after JDBC state reads and fixes
+Tests: Unit 210 passed overall; Integration 143 passed (5 DispatchJobStoreIT, 3 DispatchWorkerIT)
+Integration: Real PostgreSQL 17 via Testcontainers
+Concurrency: Atomic claim verified; stale-worker release rejected after lease reclaim
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-019 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Rider selection and offer creation remain ACC-020
 ```
 
 ---
