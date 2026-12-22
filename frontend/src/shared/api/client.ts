@@ -44,6 +44,11 @@ export function resetApiConfiguration(): void {
 	unauthorizedHandler = null;
 }
 
+/** Lets non-fetch transports (SSE) reuse the AuthContext's single 401 policy. */
+export function notifyUnauthorized(): void {
+	unauthorizedHandler?.();
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 	const headers = new Headers(init.headers);
 	if (init.body !== undefined) {

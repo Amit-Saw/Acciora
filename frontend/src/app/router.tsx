@@ -15,6 +15,7 @@ import { CustomerOverviewPage, RestaurantOverviewPage } from "../features/orders
 import { RiderDashboardPage } from "../features/rider/RiderDashboardPage";
 import { RiderOffersPage } from "../features/rider/RiderOffersPage";
 import { RiderAssignmentDetailsPage, RiderAssignmentsPage } from "../features/rider/RiderAssignmentsPage";
+import { OrderTrackingPage } from "../features/tracking/OrderTrackingPage";
 
 function RootRedirect() {
 	const { user } = useAuth();
@@ -36,6 +37,7 @@ export function AppRoutes() {
 						<Route path="/customer/orders/new" element={<CreateOrderPage />} />
 						<Route path="/customer/orders" element={<OrdersPage />} />
 						<Route path="/customer/orders/:id" element={<OrderDetailsPage />} />
+						<Route path="/customer/orders/:id/track" element={<OrderTrackingPage />} />
 					</Route>
 					<Route element={<ProtectedRoute roles={["RESTAURANT"]} />}>
 						<Route path="/restaurant" element={<RestaurantOverviewPage />} />

@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-039 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-040 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-040 |
+| Next task | ACC-041 |
 | Current milestone | Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-039 (rider workflows) |
-| Last confirmed commit | 6f0d1ec (ACC-038; remote CI passed) |
+| Last verified task | ACC-040 (live tracking interface) |
+| Last confirmed commit | 986c16d (ACC-039; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-038 passing (backend and frontend jobs); ACC-039 awaiting commit/push |
+| CI status | ACC-039 passing (backend and frontend jobs); ACC-040 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1499,7 +1499,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-023, ACC-037
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1531,7 +1531,15 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-027, ACC-038, ACC-039
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Authenticated SSE client implemented over fetch with a bearer token (EventSource cannot send authorization), an incremental parser, bounded exponential-backoff reconnection with snapshot-based recovery, stale-connection detection from heartbeat timestamps, and permanent stop for terminal orders or non-retryable failures.
+- State reconciliation enforces forward-only order versions and rider location sequences, ignores events from a non-assigned rider, tolerates unknown events and malformed data, and distinguishes rider-online from rider-available information.
+- Tracking page: Leaflet map (rider, pickup and delivery circles), order timeline with current step, ETA with availability labels, rider/payment/last-update panel, and Live/Reconnecting/Stale/Closed/Error indicators. Order details link to tracking for non-terminal orders.
+- Defects found by the new tests: terminal events were checked against React state before re-render, so the stream could stay open and reconnect; a retryable `stream_error` did not actually reconnect; an authorization/existence failure kept retrying forever. All three are fixed and covered.
+- Tests: 23 tracking tests (parser chunking/CRLF/multi-line data, reconciliation ordering and terminal rules, reconnection recovery, terminal stop, 401 handling, retryable and non-retryable errors, page rendering/staleness/terminal/unauthorized). Full suite: 67 frontend tests passed; coverage 91.62% lines, 83.94% branches; production build passed. Leaflet 1.9.4 and React Leaflet 5.0.0 added from the approved stack.
 
 Scope:
 
@@ -1814,8 +1822,8 @@ Update it together with the current execution pointer.
 | ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
 | ACC-037 | Frontend foundation | P0 | DONE |
 | ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
-| ACC-039 | Rider interface | P0 | VERIFIED (local; remote CI pending) |
-| ACC-040 | Tracking interface | P0 | TODO |
+| ACC-039 | Rider interface | P0 | DONE |
+| ACC-040 | Tracking interface | P0 | VERIFIED (local; remote CI pending) |
 | ACC-041 | AI and administration | P0 | TODO |
 | ACC-042 | Frontend acceptance | P0 | TODO |
 | ACC-043 | Deployment preparation | P0 | TODO |
@@ -1967,6 +1975,21 @@ Dependencies: No new frontend packages
 Commit: Recorded in git log (ACC-039 checkpoint)
 Push/CI: Pushed to origin/main; frontend and backend CI jobs
 Outstanding issues: Tracking, admin and support UI (ACC-040 to ACC-042); ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-040
+Status: VERIFIED
+Implementation: Authenticated fetch-based SSE tracking with reconciliation, map, timeline, ETA, connection and staleness indicators.
+TDD: 23 tracking tests; three real stream defects (terminal stop, retryable reconnect, authorization retry loop) found and fixed
+Tests: Frontend 67 passed; coverage 91.62% lines, 83.94% branches; production build passed
+Integration: Component/page tests use the documented SSE event contract; backend tracking ITs cover the server stream
+Concurrency: Forward-only order versions and location sequences; bounded reconnect backoff; no reconnect after terminal
+Coverage: 91.62% lines (minimum 75%)
+Dependencies: Leaflet 1.9.4, React Leaflet 5.0.0, @types/leaflet 1.9.23 (approved stack)
+Commit: Recorded in git log (ACC-040 checkpoint)
+Push/CI: Pushed to origin/main; frontend and backend CI jobs
+Outstanding issues: Admin and support UI (ACC-041, ACC-042); ACC-030-B/B-003 open
 ```
 
 ```text

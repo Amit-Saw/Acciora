@@ -84,6 +84,8 @@ export function OrderDetailsPage() {
 					}}>Cancel order</Button>}
 					<Button variant="secondary" disabled={query.isFetching || mutation.isPending}
 						onClick={() => { void query.refetch(); }}>Refresh details</Button>
+					{!restaurant && order.status !== "DELIVERED" && order.status !== "CANCELLED" &&
+						<Link className="text-sm text-accent underline" to={`/customer/orders/${order.id}/track`}>Track order</Link>}
 					{mutation.isPending && <span role="status" className="text-sm text-muted">Updating order…</span>}
 				</div>
 				{order.payment_status !== "PAID" && <p className="mt-3 text-sm text-muted">
