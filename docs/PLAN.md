@@ -114,7 +114,7 @@ Do not repeatedly reread completed task descriptions.
 | Current milestone | Deployment and Submission (M7 live-AI gate remains blocked) |
 | Last verified task | ACC-043 (deployment preparation) |
 | Last confirmed commit | 3b37f37 (ACC-042; remote CI passed) |
-| Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
+| Active blocker | None for backend; B-004 (hosting/SSE) and B-005/B-006 remain open for deployment |
 | CI status | ACC-042 passing (backend and frontend jobs); ACC-043 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
@@ -1192,7 +1192,7 @@ Progress (2026-12-22):
 - Tool identity flows exclusively through ToolContext (never model arguments); tools_used reports only tools actually executed by the adapter.
 - Ordinary tests use deterministic substitutes: no live model call is made. A mocked failing ChatModel verifies the provider-failure path is identified rather than hidden.
 - Test evidence: SupportApiIT (6) and SupportProviderFailureIT (1) pass; full verify 243 unit/MockMvc cases and 218 integration tests with coverage gates.
-- ACC-030-B remains BLOCKED on B-003: live provider credentials are required to demonstrate genuine model tool calling. Ordinary tests cannot substitute for that evidence, and the milestone M7 gate is not yet verified.
+- ACC-030-B is VERIFIED (2026-12-22) with a real Gemini key: the live provider answered through the support endpoint, and a real order question executed getOrderDetails, getRiderTracking and getDeliveryEstimate with grounded facts. The configured model is `gemini-3.5-flash-lite`; `gemini-2.5-flash` returned 404 "no longer available to new users". The milestone M7 AI gate is satisfied for local live verification; deployed verification belongs to ACC-044. A support-gateway ordering defect was fixed: `@ConditionalOnBean` in user configuration was replaced by an `ObjectProvider<ChatModel>` so the gateway is created regardless of auto-configuration ordering (no model still yields the explicit fallback).
 
 Scope:
 
@@ -1212,7 +1212,7 @@ Acceptance:
 - Provider failures are explicitly identified.
 - Genuine live tool calling is demonstrated.
 
-Verification status (2026-12-22): fallback facts, server-derived identity and provider-failure handling have deterministic test evidence. This does not establish successful model tool execution or comprehensive model-path prompt-injection resistance. Real-provider tool calling and live verification remain BLOCKED on B-003; the milestone gate is not yet verified.
+Verification status (2026-12-22): real-provider tool calling is now demonstrated live (B-003 resolved); fallback facts, server-derived identity and provider-failure handling retain deterministic test evidence. Comprehensive model-path prompt-injection resistance is not claimed.
 
 ### ACC-031 — Administrative Operations APIs
 
@@ -1839,7 +1839,7 @@ Update it together with the current execution pointer.
 | ACC-027 | Tracking reliability | P0 | VERIFIED |
 | ACC-028 | Delay classification | P0 | VERIFIED |
 | ACC-029 | AI tools | P0 | VERIFIED |
-| ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
+| ACC-030 | Spring AI integration | P0 | DONE (live provider tool calling verified) |
 | ACC-031 | Operations APIs | P0 | DONE |
 | ACC-032 | Evaluation actors | P0 | DONE |
 | ACC-033 | Concurrency verification | P0 | DONE |
@@ -2046,6 +2046,19 @@ Dependencies: ESLint 9 and plugins (ESLint 10 unsupported by jsx-a11y)
 Commit: Recorded in git log (ACC-042 checkpoint)
 Push/CI: Pushed to origin/main; frontend CI now runs coverage, lint and build
 Outstanding issues: No automated Playwright E2E suite or mobile-viewport verification; deployment ACC-043 next
+```
+
+```text
+Task: ACC-030-B (live AI verification)
+Status: VERIFIED
+Implementation: Real Gemini provider invocation through the existing support gateway and authorized tool adapter.
+Fix: @ConditionalOnBean replaced by ObjectProvider<ChatModel> (auto-configuration ordering made the gateway absent).
+Tests: Full backend verify passed after the fix (245 unit/MockMvc, 251 integration).
+Live evidence: source=AI_TOOL_CALLING; tools used getOrderDetails, getRiderTracking, getDeliveryEstimate; facts matched a real PLACED/PENDING order.
+Configuration: AI_MODEL_PROVIDER=google-genai, model gemini-3.5-flash-lite (gemini-2.5-flash is no longer available to new users).
+Commit: Recorded in git log (support gateway fix)
+Push/CI: Pushed to origin/main; CI verifies the backend suite (live calls are not part of CI).
+Outstanding issues: Deployed AI verification remains ACC-044; no live call is made in CI.
 ```
 
 ```text
@@ -2505,7 +2518,7 @@ Outstanding issues: ACC-030-B live AI blocked on credentials (B-003); B-004/B-00
 |---|---|---|---|
 | B-001 | Docker hello-world result not confirmed | ACC-001 | RESOLVED (hello-world executed successfully, 2026-12-22) |
 | B-002 | Exact dependency compatibility not verified | ACC-001 | RESOLVED (Spring Boot 4.1.4 resolved from Maven Central; Maven Wrapper executes) |
-| B-003 | Live AI model and credentials not verified | ACC-030 | OPEN |
+| B-003 | Live AI model and credentials not verified | ACC-030 | RESOLVED (2026-12-22: live Gemini tool calling verified locally with the real key; model gemini-3.5-flash-lite; deployed verification remains ACC-044) |
 | B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
 | B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN |
 | B-006 | Existing Redis GEO discovery supports latitude only within ±85.05112878°, although full-range location metadata is preserved. Evaluation provisioning accepts full-range coordinates, but dispatch at polar latitudes is not supported; no contract narrowing or polar-dispatch implementation was introduced in ACC-032. | ACC-015 / ACC-036 | OPEN (documented evaluation example uses non-polar coordinates) |
