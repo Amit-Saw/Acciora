@@ -3,6 +3,8 @@ package com.acciora.order.api;
 import com.acciora.order.api.dto.CreateOrderRequest;
 import com.acciora.order.api.dto.OrderPageResponse;
 import com.acciora.order.api.dto.OrderResponse;
+import com.acciora.order.api.dto.UpdateOrderStatusRequest;
+import com.acciora.order.application.OrderLifecycleService;
 import com.acciora.order.application.OrderCreationResult;
 import com.acciora.order.application.OrderQueryService;
 import com.acciora.order.application.OrderService;
@@ -38,10 +40,13 @@ public class OrderController {
 	private final OrderService orderService;
 
 	private final OrderQueryService orderQueryService;
+	private final OrderLifecycleService orderLifecycleService;
 
-	public OrderController(OrderService orderService, OrderQueryService orderQueryService) {
+	public OrderController(OrderService orderService, OrderQueryService orderQueryService,
+			OrderLifecycleService orderLifecycleService) {
 		this.orderService = orderService;
 		this.orderQueryService = orderQueryService;
+		this.orderLifecycleService = orderLifecycleService;
 	}
 
 	@PostMapping
@@ -64,6 +69,12 @@ public class OrderController {
 	@GetMapping("/{id}")
 	public OrderResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
 		return orderQueryService.get(id, jwt);
+	}
+
+	@PostMapping("/{id}/status")
+	public OrderResponse updateStatus(@PathVariable UUID id, @Valid @RequestBody UpdateOrderStatusRequest request,
+			@AuthenticationPrincipal Jwt jwt) {
+		return orderLifecycleService.update(id, jwt, request);
 	}
 
 	@GetMapping

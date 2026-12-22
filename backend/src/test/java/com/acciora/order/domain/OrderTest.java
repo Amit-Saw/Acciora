@@ -7,6 +7,7 @@ import com.acciora.restaurant.domain.Restaurant;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +20,13 @@ class OrderTest {
 	private final Restaurant restaurant = new Restaurant(
 			new User("restaurant@example.com", "hash", Role.RESTAURANT, true), "Demo Kitchen", 21.1458, 79.0882,
 			"Demo Address");
+
+	@Test
+	void shouldRejectSkippedRiderTransition() {
+		Order order = new Order(customer, restaurant, BigDecimal.TEN, "INR", 0, 0, null);
+		assertThrows(com.acciora.shared.error.BusinessConflictException.class,
+				() -> order.transitionTo(OrderStatus.DELIVERED, Role.RIDER, Instant.EPOCH, null));
+	}
 
 	@Test
 	void shouldInitializeLifecycleDefaultsAndPickupSnapshot() {

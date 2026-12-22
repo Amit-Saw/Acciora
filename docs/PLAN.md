@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-011 |
+| Next task | ACC-012 (ACC-011-A core checkpoint verified; assignment integration remains open) |
 | Current milestone | Orders and Lifecycle |
-| Last verified task | ACC-010 |
-| Last confirmed commit | d82c26a (ACC-009 checkpoint) |
+| Last verified task | ACC-011-A |
+| Last confirmed commit | 4986e64 (ACC-010 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -548,7 +548,20 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-010
-Status: TODO
+Status: IN_PROGRESS
+
+Progress (2026-12-22):
+
+- Owner approved the previously presented lifecycle defaults: customer cancellation from PLACED only; restaurant cancellation from PLACED/ACCEPTED; no cancellation from READY onward; dispatch upon paid restaurant acceptance; authorized same-state retries without duplicate effects.
+- Added OrderTransitionPolicy and exhaustive role/state matrix tests (144 combinations). RED: seven permitted combinations failed against minimal scaffolding; GREEN: all 144 passed.
+- Independently verifiable checkpoint ACC-011-A (core lifecycle) is VERIFIED: locked status updates, ownership checks against persisted user relationships, verified-payment prerequisite, approved cancellations, authorized replay and atomic history/outbox persistence.
+- V4 introduces the approved transactional outbox schema now because lifecycle transitions must not lose future dispatch/tracking notifications. ORDER_ACCEPTED records durable dispatch intent; no publishing or rider discovery runs inside HTTP requests. Job creation and workers remain ACC-017 onward.
+- RED evidence: endpoint tests had eight failures before the route existed; response-contract test reproduced missing accepted_at; real lock-wait test reproduced 500 instead of controlled 503. All corrected and reverified.
+- Full Maven clean verify passed: 160 unit cases and 80 integration tests (12 lifecycle HTTP tests, four lifecycle concurrency/rollback tests). Configured 90% line / 85% branch coverage gates passed.
+- Real PostgreSQL tests cover concurrent duplicate acceptance, acceptance versus customer cancellation, atomic rollback and bounded lock contention. No assignment/capacity guarantees are claimed yet.
+- ACC-011-B remains OPEN: assigned-rider pickup/delivery, assignment termination, capacity release, outstanding-offer invalidation and dispatch-job coordination must be integrated during ACC-017 to ACC-023. Riders currently fail closed. ACC-011 overall stays IN_PROGRESS until those checks pass.
+- Payment/signature implementation is still ACC-012/013; lifecycle tests use isolated persisted payment fixtures, not a payment bypass API.
+- ACC-011-A is the coherent commit boundary for this work; push/CI results are reported only after observation. Static-analysis tooling beyond existing Maven checks is not configured.
 
 Scope:
 
@@ -1509,7 +1522,7 @@ Update it together with the current execution pointer.
 | ACC-008 | Order persistence | P0 | VERIFIED |
 | ACC-009 | Idempotent creation | P0 | VERIFIED |
 | ACC-010 | Order retrieval | P0 | VERIFIED |
-| ACC-011 | Order lifecycle | P0 | TODO |
+| ACC-011 | Order lifecycle | P0 | IN_PROGRESS |
 | ACC-012 | Webhook signatures | P0 | TODO |
 | ACC-013 | Payment processing | P0 | TODO |
 | ACC-014 | Redis location | P0 | TODO |
@@ -1814,6 +1827,7 @@ Record only significant decisions not already documented in an authoritative spe
 | D-008 | Hosting provider selections | Provisional |
 | D-009 | Exact dependency versions | Verified for foundation stack (Spring Boot 4.1.4, Testcontainers 2.0.5, JaCoCo 0.8.16); remaining versions provisional |
 | D-010 | Performance latency targets | Provisional |
+| D-011 | Lifecycle defaults presented to owner: cancellation restrictions, paid ACCEPTED dispatch trigger and authorized idempotent status retries | Approved by owner via "proceed"; see ACC-011 progress |
 
 Do not interpret a provisional decision as a verified implementation result.
 

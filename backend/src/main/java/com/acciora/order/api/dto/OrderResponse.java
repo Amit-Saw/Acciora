@@ -19,7 +19,12 @@ public record OrderResponse(
 		Pickup pickup,
 		Delivery delivery,
 		Instant createdAt,
-		Instant updatedAt) {
+		Instant updatedAt,
+		Instant acceptedAt,
+		Instant readyAt,
+		Instant pickedUpAt,
+		Instant deliveredAt,
+		Instant cancelledAt) {
 
 	public record Pickup(double lat, double lng) {
 	}
@@ -39,7 +44,12 @@ public record OrderResponse(
 				new Pickup(order.getPickupLatitude(), order.getPickupLongitude()),
 				new Delivery(order.getDeliveryLatitude(), order.getDeliveryLongitude(), order.getDeliveryAddress()),
 				order.getCreatedAt(),
-				order.getUpdatedAt());
+				order.getUpdatedAt(),
+				order.getAcceptedAt(),
+				order.getReadyAt(),
+				order.getPickedUpAt(),
+				order.getDeliveredAt(),
+				order.getCancelledAt());
 	}
 
 }

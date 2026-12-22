@@ -57,6 +57,12 @@ public class OrderStatusHistory {
 		this.reason = reason;
 	}
 
+	public OrderStatusHistory(Order order, OrderStatus previousStatus, OrderStatus newStatus, UUID actorUserId,
+			String reason, Instant occurredAt) {
+		this(order, previousStatus, newStatus, actorUserId, reason);
+		this.occurredAt = occurredAt;
+	}
+
 	@PrePersist
 	void onCreate() {
 		if (this.occurredAt == null) {

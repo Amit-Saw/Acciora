@@ -2,6 +2,8 @@ package com.acciora.order.domain;
 
 import com.acciora.customer.domain.Customer;
 import com.acciora.restaurant.domain.Restaurant;
+import com.acciora.auth.domain.Role;
+import com.acciora.shared.error.BusinessConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -145,6 +147,32 @@ public class Order {
 		Instant now = Instant.now();
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	/**
+	 * Caller must hold the order lock and establish ownership before invoking.
+	 * Rider transitions additionally require validated assignment coordination.
+	 */
+	public void transitionTo(OrderStatus target, Role role, Instant occurredAt, String reason) {
+		if (!OrderTransitionPolicy.permits(status, target, role)) {
+			throw new BusinessConflictException("INVALID_ORDER_TRANSITION",
+					"The requested order transition is not permitted.");
+		}
+		if (target == OrderStatus.ACCEPTED && paymentStatus != PaymentStatus.PAID) {
+			throw new BusinessConflictException("PAYMENT_REQUIRED", "Verified payment is required before acceptance.");
+		}
+		switch (target) {
+			case ACCEPTED -> acceptedAt = occurredAt;
+			case READY -> readyAt = occurredAt;
+			case CANCELLED -> {
+				cancelledAt = occurredAt;
+				cancellationReason = reason;
+			}
+			default -> throw new BusinessConflictException("ORDER_NOT_ASSIGNABLE",
+					"This transition requires active assignment coordination.");
+		}
+		status = target;
+		updatedAt = occurredAt;
 	}
 
 	@PreUpdate
