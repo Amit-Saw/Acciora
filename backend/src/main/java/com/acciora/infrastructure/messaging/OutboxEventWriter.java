@@ -51,4 +51,18 @@ public class OutboxEventWriter {
 				VALUES (?, 'ORDER', ?, 'PAYMENT_CONFIRMED', CAST(? AS jsonb), 'PENDING', ?, ?)
 				""", eventId, orderId, payload, Timestamp.from(occurredAt), Timestamp.from(occurredAt));
 	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void dispatchRequested(UUID orderId, UUID dispatchJobId, Instant occurredAt) {
+		UUID eventId = UUID.randomUUID();
+		String payload = mapper.writeValueAsString(Map.of(
+				"event_id", eventId, "event_type", "DISPATCH_REQUESTED", "aggregate_type", "ORDER",
+				"aggregate_id", orderId, "occurred_at", occurredAt, "schema_version", 1,
+				"payload", Map.of("order_id", orderId, "dispatch_job_id", dispatchJobId)));
+		jdbc.update("""
+				INSERT INTO outbox_events
+				(id, aggregate_type, aggregate_id, event_type, payload, status, available_at, created_at)
+				VALUES (?, 'ORDER', ?, 'DISPATCH_REQUESTED', CAST(? AS jsonb), 'PENDING', ?, ?)
+				""", eventId, orderId, payload, Timestamp.from(occurredAt), Timestamp.from(occurredAt));
+	}
 }

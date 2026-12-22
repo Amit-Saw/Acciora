@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-016 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-017 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-017 |
+| Next task | ACC-018 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-016 |
-| Last confirmed commit | ee8772f (ACC-015; remote CI passed) |
+| Last verified task | ACC-017 |
+| Last confirmed commit | c885841 (ACC-016; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -771,7 +771,7 @@ Objective: Implement durable background dispatch without compromising HTTP respo
 
 Priority: P0
 Dependencies: ACC-011, ACC-013
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -787,6 +787,14 @@ Acceptance:
 - Required state changes and outbox events commit atomically.
 - Duplicate active assignments are rejected.
 - Failed transactions leave no partial dispatch state.
+
+Verification (2026-12-22):
+
+- V6 adds dispatch_jobs (one per order), rider_offers with the partial unique pending-offer index, and rider_assignments with the partial unique active-assignment index plus the required indexes.
+- Persistence tests verify job/offer/assignment round-trips, duplicate active assignment rejection, duplicate pending offer rejection, duplicate attempt-number rejection, assignment FK enforcement and one job per order.
+- Atomicity was verified with independent committed transactions: a dispatch job plus DISPATCH_REQUESTED outbox event commit together, and an aborted transaction leaves neither behind.
+- `DispatchPersistenceIT`: 6 tests; `DispatchOutboxIT`: 2 tests. Full verify: 201 unit/MockMvc cases and 123 integration tests passed; coverage gates passed.
+- Outbox publication and workers remain ACC-018/019.
 
 ### ACC-018 — Redis Stream Publishing and Consumption
 
@@ -1581,7 +1589,7 @@ Update it together with the current execution pointer.
 | ACC-014 | Redis location | P0 | VERIFIED |
 | ACC-015 | Rider APIs | P0 | VERIFIED |
 | ACC-016 | Offline detection | P0 | VERIFIED |
-| ACC-017 | Dispatch persistence | P0 | TODO |
+| ACC-017 | Dispatch persistence | P0 | VERIFIED |
 | ACC-018 | Stream messaging | P0 | TODO |
 | ACC-019 | Dispatch workers | P0 | TODO |
 | ACC-020 | Candidate selection | P0 | TODO |
@@ -1907,6 +1915,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-016 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-017
+Status: VERIFIED
+Implementation: Dispatch job, offer and assignment persistence with transactional outbox records.
+TDD: RED confirmed (schema validation: missing table [dispatch_jobs]); GREEN after V6 migration
+Tests: Integration 123 passed (6 DispatchPersistenceIT, 2 DispatchOutboxIT); Unit 201 passed overall
+Integration: Real PostgreSQL 17 via Testcontainers with committed and rolled-back transactions
+Concurrency: Database partial unique indexes protect assignment and offer uniqueness
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-017 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Outbox publishing and workers remain ACC-018/019
 ```
 
 ---
