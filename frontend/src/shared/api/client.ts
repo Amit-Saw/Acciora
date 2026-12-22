@@ -55,7 +55,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 	}
 
 	const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-	if (response.status === 401) {
+	// A late response from a signed-out identity must not clear a newer session.
+	if (response.status === 401 && token === tokenProvider()) {
 		unauthorizedHandler?.();
 	}
 	if (!response.ok) {

@@ -28,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	sessionRef.current = session;
 
 	const logout = useCallback(() => {
+		sessionRef.current = null;
 		setSession(null);
 		queryClient.clear();
 	}, [queryClient]);
@@ -42,7 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		};
 		// A new identity must never inherit another session's cached data.
 		queryClient.clear();
-		setSession({ token: response.access_token, user });
+		const nextSession = { token: response.access_token, user };
+		sessionRef.current = nextSession;
+		setSession(nextSession);
 		return user.role;
 	}, [queryClient]);
 

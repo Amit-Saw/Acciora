@@ -21,5 +21,10 @@ export interface NavItem {
 
 /** Only implemented destinations are listed; each later task extends its role. */
 export function navigationFor(role: Role): NavItem[] {
-	return [{ to: ROLE_HOME[role], label: "Overview" }];
+	const items = [{ to: ROLE_HOME[role], label: "Overview" }];
+	if (role === "CUSTOMER") {
+		items.push({ to: "/customer/restaurants", label: "Restaurants" }, { to: "/customer/orders", label: "Orders" });
+	}
+	if (role === "RESTAURANT") items.push({ to: "/restaurant/orders", label: "Orders" });
+	return items;
 }

@@ -7,6 +7,11 @@ import { NotFoundPage, UnauthorizedPage } from "../features/auth/pages/StatusPag
 import { ROLE_HOME } from "../features/auth/roles";
 import { ProtectedRoute } from "../shared/components/ProtectedRoute";
 import { AppLayout } from "../shared/layouts/AppLayout";
+import { RestaurantsPage } from "../features/restaurants/RestaurantsPage";
+import { CreateOrderPage } from "../features/orders/CreateOrderPage";
+import { OrdersPage } from "../features/orders/OrdersPage";
+import { OrderDetailsPage } from "../features/orders/OrderDetailsPage";
+import { CustomerOverviewPage, RestaurantOverviewPage } from "../features/orders/OverviewPages";
 
 function RootRedirect() {
 	const { user } = useAuth();
@@ -22,10 +27,24 @@ export function AppRoutes() {
 			<Route path="/unauthorized" element={<UnauthorizedPage />} />
 			<Route element={<ProtectedRoute />}>
 				<Route element={<AppLayout />}>
-					<Route path="/customer" element={<RoleHomePage role="CUSTOMER" />} />
-					<Route path="/restaurant" element={<RoleHomePage role="RESTAURANT" />} />
-					<Route path="/rider" element={<RoleHomePage role="RIDER" />} />
-					<Route path="/admin" element={<RoleHomePage role="ADMIN" />} />
+					<Route element={<ProtectedRoute roles={["CUSTOMER"]} />}>
+						<Route path="/customer" element={<CustomerOverviewPage />} />
+						<Route path="/customer/restaurants" element={<RestaurantsPage />} />
+						<Route path="/customer/orders/new" element={<CreateOrderPage />} />
+						<Route path="/customer/orders" element={<OrdersPage />} />
+						<Route path="/customer/orders/:id" element={<OrderDetailsPage />} />
+					</Route>
+					<Route element={<ProtectedRoute roles={["RESTAURANT"]} />}>
+						<Route path="/restaurant" element={<RestaurantOverviewPage />} />
+						<Route path="/restaurant/orders" element={<OrdersPage />} />
+						<Route path="/restaurant/orders/:id" element={<OrderDetailsPage />} />
+					</Route>
+					<Route element={<ProtectedRoute roles={["RIDER"]} />}>
+						<Route path="/rider" element={<RoleHomePage role="RIDER" />} />
+					</Route>
+					<Route element={<ProtectedRoute roles={["ADMIN"]} />}>
+						<Route path="/admin" element={<RoleHomePage role="ADMIN" />} />
+					</Route>
 				</Route>
 			</Route>
 			<Route path="*" element={<NotFoundPage />} />

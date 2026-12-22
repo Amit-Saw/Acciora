@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend foundation ACC-037 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037/ACC-038 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-038 |
+| Next task | ACC-039 |
 | Current milestone | Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-037 (frontend foundation and authentication) |
-| Last confirmed commit | 7eaf751 (ACC-036; remote CI passed) |
+| Last verified task | ACC-038 (customer and restaurant workflows) |
+| Last confirmed commit | 3ce21fd (ACC-037; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-036 passing; backend CI does not build the frontend |
+| CI status | ACC-037 passing; ACC-038 adds a frontend CI job and awaits its first remote run |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1433,7 +1433,7 @@ Milestone gate: Backend ready for final frontend integration.
 
 Priority: P0
 Dependencies: ACC-001, ACC-007
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1467,7 +1467,16 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-013, ACC-037
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Customer: restaurant discovery with server search/availability filters, restaurant-scoped order entry (amount, delivery coordinates, address), server-paginated order history with status filter, order details with lifecycle timestamps, cancellation with confirmation, and a dashboard using the real scoped order query. Restaurant: scoped order dashboard, order list and details with only lifecycle-permitted actions (accept only when paid, mark ready, cancel where legal).
+- Idempotent submission keeps one key and identical payload for retries after network errors; fields lock until the user deliberately abandons the attempt. Only a successful response navigates; conflicts refresh authoritative state and never show optimistic success.
+- Defects found and fixed by the new tests/live check: real routes were not wrapped in role-specific guards; a late 401 from a signed-out identity could clear a newer session; a saved destination from a previous role was followed after a different role signed in. Each fix has a regression test.
+- Tests: 32 frontend tests passed (16 new workflow scenarios plus guard/session/401 regressions); coverage 93.98% lines and 86.66% branches (minimum 75%); production build passed.
+- Live browser verification against the isolated local stack (real backend, PostgreSQL 17 and Redis 8.2): customer login, discovery, actual order creation, details, backend-scoped history, unpaid-order acceptance hidden, signed payment enabling acceptance, external cancellation reflected by polling, role navigation and logout without persisted tokens. The 409 conflict UI path is covered by component tests and backend integration tests rather than a live race.
+- Added a frontend CI job (Node 24, `npm ci`, coverage tests, type check and build). Verification used a disposable database and Redis namespace, now removed; no fixtures remain in the ordinary development database.
 
 Scope:
 
@@ -1794,8 +1803,8 @@ Update it together with the current execution pointer.
 | ACC-034 | Mandatory simulator | P0 | DONE |
 | ACC-035 | Evaluation workload | P0 | DONE |
 | ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
-| ACC-037 | Frontend foundation | P0 | VERIFIED (local; backend CI does not build frontend) |
-| ACC-038 | Customer and restaurant | P0 | TODO |
+| ACC-037 | Frontend foundation | P0 | DONE |
+| ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
 | ACC-039 | Rider interface | P0 | TODO |
 | ACC-040 | Tracking interface | P0 | TODO |
 | ACC-041 | AI and administration | P0 | TODO |
@@ -1919,6 +1928,21 @@ Dependencies: React 19.3.1, TypeScript 5.9.3, Vite 8.4.5, Tailwind 4.3.5, React 
 Commit: Recorded in git log (ACC-037 checkpoint)
 Push/CI: Pushed to origin/main; backend CI does not build the frontend
 Outstanding issues: Remaining role workflows (ACC-038 to ACC-042); ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-038
+Status: VERIFIED
+Implementation: Customer discovery, order entry/history/details/cancellation and restaurant order management with legal lifecycle actions.
+TDD: 16 workflow tests and 3 regression tests; three real defects (route guards, late-401 session clearing, cross-role saved destination) fixed with tests
+Tests: Frontend 32 passed; coverage 93.98% lines, 86.66% branches; production build passed
+Integration: Live browser flow through Vite against an isolated real backend stack; fixtures removed afterwards
+Concurrency: N/A (browser workflows); double-submission prevented and idempotent retry identity verified
+Coverage: 93.98% lines (minimum 75%)
+Dependencies: No new frontend packages
+Commit: Recorded in git log (ACC-038 checkpoint)
+Push/CI: Pushed to origin/main; the new frontend CI job verifies coverage and build
+Outstanding issues: Rider/admin/support/tracking UI (ACC-039 to ACC-042); ACC-030-B/B-003 open
 ```
 
 ```text

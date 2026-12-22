@@ -40,4 +40,18 @@ describe("apiRequest", () => {
 		} as Response)));
 		await expect(apiRequest("/api/empty")).resolves.toBeUndefined();
 	});
+
+	it("does not sign a new session out when an earlier session's request returns 401", async () => {
+		let token = "old-token";
+		const onUnauthorized = vi.fn();
+		configureApi({ getToken: () => token, onUnauthorized });
+		let finish!: (response: Response) => void;
+		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+		const pending = apiRequest("/api/orders");
+		token = "new-token";
+		finish({ ok: false, status: 401, json: async () => ({ code: "TOKEN_EXPIRED" }) } as Response);
+		await expect(pending).rejects.toMatchObject({ status: 401 });
+		expect(onUnauthorized).not.toHaveBeenCalled();
+		resetApiConfiguration();
+	});
 });

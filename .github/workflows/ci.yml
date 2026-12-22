@@ -25,3 +25,25 @@ jobs:
       - name: Verify backend
         working-directory: backend
         run: ./mvnw -B clean verify
+
+  frontend:
+    name: Frontend verification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify frontend coverage
+        run: npm test -- --coverage
+      - name: Type check and build frontend
+        run: npm run build

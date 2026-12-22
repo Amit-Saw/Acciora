@@ -8,6 +8,11 @@ import { ROLE_HOME } from "../roles";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function isRoleDestination(path: string, role: string, roleHome: Record<string, string>): boolean {
+	const home = roleHome[role];
+	return home !== undefined && (path === home || path.startsWith(`${home}/`));
+}
+
 export function LoginPage() {
 	const { login } = useAuth();
 	const navigate = useNavigate();
@@ -43,7 +48,10 @@ export function LoginPage() {
 		try {
 			const role = await login(email.trim(), password);
 			const from = (location.state as { from?: string } | null)?.from;
-			navigate(from ?? ROLE_HOME[role], { replace: true });
+			// A saved destination belongs to a prior identity; follow it only when
+			// it is valid for the role the backend just issued.
+			navigate(from && isRoleDestination(from, role, ROLE_HOME) ? from : ROLE_HOME[role],
+				{ replace: true });
 		}
 		catch (error) {
 			setFormError(error instanceof ApiError && error.status === 401

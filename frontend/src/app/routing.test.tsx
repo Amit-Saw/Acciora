@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { Link, Route, Routes } from "react-router-dom";
 import { App } from "./App";
 import { AppRoutes } from "./router";
@@ -28,16 +28,19 @@ describe("routing and session", () => {
 	});
 
 	it("shows only the authenticated role's navigation", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(loginBody("RESTAURANT"))));
+		vi.stubGlobal("fetch", vi.fn(async (path: string) => jsonResponse(path.startsWith("/api/orders?")
+			? { orders: [], page: 0, size: 20, total_elements: 0, total_pages: 0 }
+			: loginBody("RESTAURANT"))));
 		renderAt(<AppRoutes />, "/login");
 
 		await signIn();
 
 		expect(await screen.findByRole("heading", { name: "Restaurant overview" })).toBeInTheDocument();
-		const links = screen.getAllByRole("link");
-		expect(links).toHaveLength(1);
+		const links = within(screen.getByRole("navigation", { name: "Main navigation" })).getAllByRole("link");
+		expect(links).toHaveLength(2);
 		expect(links[0]).toHaveTextContent("Overview");
 		expect(links[0]).toHaveAttribute("href", "/restaurant");
+		expect(links[1]).toHaveAttribute("href", "/restaurant/orders");
 		expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
 	});
 
@@ -61,7 +64,9 @@ describe("routing and session", () => {
 	});
 
 	it("logout clears the protected session state", async () => {
-		vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(loginBody("CUSTOMER"))));
+		vi.stubGlobal("fetch", vi.fn(async (path: string) => jsonResponse(path.startsWith("/api/orders?")
+			? { orders: [], page: 0, size: 20, total_elements: 0, total_pages: 0 }
+			: loginBody("CUSTOMER"))));
 		renderAt(<AppRoutes />, "/login");
 
 		await signIn();
@@ -70,5 +75,27 @@ describe("routing and session", () => {
 
 		expect(await screen.findByRole("heading", { name: "Sign in to Acciora" })).toBeInTheDocument();
 		expect(screen.queryByText("Customer overview")).not.toBeInTheDocument();
+	});
+
+	it("applies role guards to the real application routes after sign in", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (path: string) => jsonResponse(path.startsWith("/api/orders?")
+			? { orders: [], page: 0, size: 20, total_elements: 0, total_pages: 0 }
+			: loginBody("CUSTOMER"))));
+		renderAt(<><Link to="/restaurant">Restaurant area</Link><AppRoutes /></>, "/login");
+		await signIn();
+		await screen.findByRole("heading", { name: "Customer overview" });
+		await userEvent.click(screen.getByRole("link", { name: "Restaurant area" }));
+		expect(await screen.findByRole("heading", { name: "Insufficient permission" })).toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Restaurant overview" })).not.toBeInTheDocument();
+	});
+
+	it("does not follow another role's saved destination when signing in", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (path: string) => jsonResponse(path.startsWith("/api/orders?")
+			? { orders: [], page: 0, size: 20, total_elements: 0, total_pages: 0 }
+			: loginBody("RESTAURANT"))));
+		renderAt(<AppRoutes />, "/customer/orders");
+		await signIn();
+		expect(await screen.findByRole("heading", { name: "Restaurant overview" })).toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Insufficient permission" })).not.toBeInTheDocument();
 	});
 });
