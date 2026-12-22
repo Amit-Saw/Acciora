@@ -27,6 +27,7 @@ acciora:
     tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
   rider-location:
     key-prefix: "${REDIS_NAMESPACE:acciora:local}:"
+    offline-threshold-seconds: ${RIDER_OFFLINE_THRESHOLD_SECONDS:60}
 
 springdoc:
   swagger-ui:

@@ -112,6 +112,10 @@ public class Rider {
 		return available;
 	}
 
+	public void updateAvailability(boolean available) {
+		this.available = available;
+	}
+
 	public boolean isEnabled() {
 		return enabled;
 	}

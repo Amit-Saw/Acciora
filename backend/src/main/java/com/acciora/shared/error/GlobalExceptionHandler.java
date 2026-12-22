@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,6 +28,14 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ErrorResponse> handleWebhookSignature(WebhookSignatureException exception,
 			HttpServletRequest request) {
 		return build(request, HttpStatus.UNAUTHORIZED, exception.getCode(), exception.getMessage());
+	}
+
+	@ExceptionHandler(RedisConnectionFailureException.class)
+	ResponseEntity<ErrorResponse> handleRedisFailure(RedisConnectionFailureException exception,
+			HttpServletRequest request) {
+		log.warn("Redis unavailable for request {}", request.getRequestURI());
+		return build(request, HttpStatus.SERVICE_UNAVAILABLE, "LOCATION_SERVICE_UNAVAILABLE",
+				"The location service is temporarily unavailable.");
 	}
 
 	@ExceptionHandler(PessimisticLockingFailureException.class)

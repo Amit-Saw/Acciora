@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-014 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-015 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-015 |
+| Next task | ACC-016 |
 | Current milestone | Rider Location and Availability |
-| Last verified task | ACC-014 |
-| Last confirmed commit | e29a8ec (ACC-013; remote CI passed) |
+| Last verified task | ACC-015 |
+| Last confirmed commit | 71c4843 (ACC-014; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -700,7 +700,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-006, ACC-014
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -717,6 +717,16 @@ Acceptance:
 - Unrelated actors cannot modify rider state.
 - Location updates preserve availability preference.
 - Redis failures return controlled errors.
+
+Verification (2026-12-22):
+
+- POST /api/riders/{id}/location requires the RIDER role and ownership of the path rider; coordinates and optional metadata are validated; the atomic Redis write uses the configured 60-second freshness threshold.
+- Location updates never modify rider availability or capacity, and no dispatch runs inside the request.
+- GET /api/riders/{id} serves the owning rider or an administrator and reports capacity, active assignments, available capacity, availability, derived online state and last seen time.
+- PATCH /api/riders/{id}/availability is owner-only and persists the preference.
+- Cross-rider access is concealed as 404; wrong roles receive 403.
+- A simulated Redis connection failure returns a controlled 503 LOCATION_SERVICE_UNAVAILABLE.
+- `RiderApiIT`: 7 tests; `RiderLocationFailureIT`: 1 test. Full verify: 201 unit/MockMvc cases and 110 integration tests passed; coverage gates passed.
 
 ### ACC-016 — Offline Detection and Candidate Eligibility
 
@@ -1559,7 +1569,7 @@ Update it together with the current execution pointer.
 | ACC-012 | Webhook signatures | P0 | VERIFIED |
 | ACC-013 | Payment processing | P0 | VERIFIED |
 | ACC-014 | Redis location | P0 | VERIFIED |
-| ACC-015 | Rider APIs | P0 | TODO |
+| ACC-015 | Rider APIs | P0 | VERIFIED |
 | ACC-016 | Offline detection | P0 | TODO |
 | ACC-017 | Dispatch persistence | P0 | TODO |
 | ACC-018 | Stream messaging | P0 | TODO |
@@ -1859,6 +1869,20 @@ Coverage: JaCoCo check passed after adding validation-path tests
 Commit: Recorded in git log (ACC-014 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Stale GEO cleanup is implemented with ACC-016
+```
+
+```text
+Task: ACC-015
+Status: VERIFIED
+Implementation: Rider location, profile and availability endpoints with ownership enforcement.
+TDD: RED confirmed (7 of 7 rider API tests failed before the endpoints existed); GREEN after implementation
+Tests: Integration 110 passed (7 RiderApiIT, 1 RiderLocationFailureIT); Unit 201 passed overall
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: N/A for these endpoints
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-015 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Numeric strings are coerced by Jackson (documented default); stale GEO cleanup is ACC-016
 ```
 
 ---
