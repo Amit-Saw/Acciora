@@ -1,5 +1,6 @@
 package com.acciora.shared.error;
 
+import com.acciora.payment.application.WebhookSignatureException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -21,6 +22,12 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	@ExceptionHandler(WebhookSignatureException.class)
+	ResponseEntity<ErrorResponse> handleWebhookSignature(WebhookSignatureException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.UNAUTHORIZED, exception.getCode(), exception.getMessage());
+	}
 
 	@ExceptionHandler(PessimisticLockingFailureException.class)
 	ResponseEntity<ErrorResponse> handleLockFailure(PessimisticLockingFailureException exception,

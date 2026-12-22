@@ -13,6 +13,7 @@ import java.util.Base64;
 public abstract class IntegrationTestSupport {
 
 	private static final String TEST_JWT_SECRET = generateSecret();
+	private static final String TEST_WEBHOOK_SECRET = generateSecret();
 
 	private static String generateSecret() {
 		byte[] secret = new byte[64];
@@ -23,6 +24,7 @@ public abstract class IntegrationTestSupport {
 	@DynamicPropertySource
 	static void registerProperties(DynamicPropertyRegistry registry) {
 		registry.add("acciora.jwt.secret", () -> TEST_JWT_SECRET);
+		registry.add("acciora.payment-webhook.secret", () -> TEST_WEBHOOK_SECRET);
 	}
 
 }

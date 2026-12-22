@@ -22,6 +22,9 @@ acciora:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:acciora}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:1800}
+  payment-webhook:
+    secret: ${PAYMENT_WEBHOOK_SECRET:}
+    tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
 
 springdoc:
   swagger-ui:

@@ -39,8 +39,8 @@ Do not treat this document as a replacement for detailed specifications.
 | Development methodology | Requirement-level TDD |
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
-| Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-010 verified; feature work in progress |
+| Current phase | Payment verification |
+| Implementation status | ACC-001 to ACC-010 verified; ACC-011/012 core checkpoints verified with cross-module integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-012 (ACC-011-A core checkpoint verified; assignment integration remains open) |
-| Current milestone | Orders and Lifecycle |
-| Last verified task | ACC-011-A |
-| Last confirmed commit | 4986e64 (ACC-010 checkpoint) |
+| Next task | ACC-013 (wire verified signatures into the durable webhook workflow) |
+| Current milestone | Payment Verification |
+| Last verified task | ACC-012-A |
+| Last confirmed commit | 5f67d16 (ACC-011-A; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -593,7 +593,18 @@ Milestone gate: M2 core behavior verified; cross-module lifecycle verification r
 
 Priority: P0
 Dependencies: ACC-011
-Status: TODO
+Status: IN_PROGRESS
+
+Progress (2026-12-22):
+
+- Independently verifiable checkpoint ACC-012-A is VERIFIED: raw-byte HMAC-SHA256 verification with JCA, MessageDigest.isEqual comparison, strict bounded header parsing, timestamp validation using injected Clock, typed environment configuration and structured 401 errors.
+- RED: 13 of 36 verifier cases failed against minimal scaffolding; GREEN: all 36 passed. An independently generated Node.js crypto vector verifies evaluator signature interoperability.
+- Timestamp tolerance defaults to 300 seconds in both directions, inclusive at the boundary; original timestamp text (including leading zeros) and raw body bytes are preserved. Malformed/duplicate fields, wrong signatures, changed bodies, stale/future timestamps and UTF-8 bytes are covered.
+- Four standalone MockMvc cases verify raw HTTP byte delivery and error mapping through a test-only signature adapter. This adapter is not a production payment route and has no business effects.
+- PAYMENT_WEBHOOK_SECRET is required environment configuration, with no application default. Tests inject a separately generated random secret; the published evaluator secret appears only as a designated test fixture.
+- Full Maven clean verify: 201 unit/MockMvc cases and 80 real-infrastructure integration tests passed; configured coverage gates passed. No actual payment processing or end-to-end webhook acceptance is claimed.
+- ACC-012-B remains OPEN until ACC-013 installs the production /api/payments/webhook route with duplicate HTTP-header rejection, verification before JSON parsing, durable event deduplication and atomic payment effects. ACC-012 overall remains IN_PROGRESS.
+- ACC-012-A is the coherent commit boundary; remote CI is reported only after observation.
 
 Scope:
 
@@ -1523,7 +1534,7 @@ Update it together with the current execution pointer.
 | ACC-009 | Idempotent creation | P0 | VERIFIED |
 | ACC-010 | Order retrieval | P0 | VERIFIED |
 | ACC-011 | Order lifecycle | P0 | IN_PROGRESS |
-| ACC-012 | Webhook signatures | P0 | TODO |
+| ACC-012 | Webhook signatures | P0 | IN_PROGRESS |
 | ACC-013 | Payment processing | P0 | TODO |
 | ACC-014 | Redis location | P0 | TODO |
 | ACC-015 | Rider APIs | P0 | TODO |
