@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-003 verified; feature work not started |
+| Implementation status | ACC-001 to ACC-004 verified; feature work not started |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,11 +110,11 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-004 |
-| Current milestone | Foundation |
-| Last verified task | ACC-003 |
-| Last confirmed commit | 2420c78 (ACC-002 checkpoint) |
-| CI status | Not configured |
+| Next task | ACC-005 |
+| Current milestone | Authentication and Actors |
+| Last verified task | ACC-004 |
+| Last confirmed commit | 8c5ca7d (CI fix) |
+| CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
 | Owner decision pending | None for foundation |
@@ -329,7 +329,7 @@ Objective: Establish secure identities, roles, resource ownership, and consisten
 
 Priority: P0
 Dependencies: ACC-003
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -347,6 +347,14 @@ Acceptance:
 - Invalid relationships are rejected.
 - Duplicate identities are prevented.
 - Rider capacity constraints are enforced.
+
+Verification (2026-12-22):
+
+- `V1__initial_schema.sql` creates users, customers, restaurants and riders with unique identity constraints, foreign keys and the rider capacity check.
+- `ActorPersistenceIT`: 7 integration tests pass against real PostgreSQL (actor persistence, duplicate email, duplicate profile per user, orphan profile FK, database capacity check, domain capacity guard, version/updatedAt tracking).
+- Domain unit tests for User, Restaurant and Rider: 10 unit tests pass.
+- Hibernate schema validation confirms entity mappings match the migrated schema.
+- JaCoCo coverage gate passed.
 
 ### ACC-005 — Registration and Login
 
@@ -1447,7 +1455,7 @@ Update it together with the current execution pointer.
 | ACC-001 | Environment verification | P0 | VERIFIED |
 | ACC-002 | Backend initialization | P0 | VERIFIED |
 | ACC-003 | Infrastructure and quality | P0 | VERIFIED |
-| ACC-004 | Actor persistence | P0 | TODO |
+| ACC-004 | Actor persistence | P0 | VERIFIED |
 | ACC-005 | Registration and login | P0 | TODO |
 | ACC-006 | Authorization | P0 | TODO |
 | ACC-007 | Validation and errors | P0 | TODO |
@@ -1618,6 +1626,20 @@ Coverage: JaCoCo check passed (90% line / 85% branch thresholds configured)
 Commit: Recorded in git log (ACC-003 checkpoint)
 Push/CI: Pushed to origin/main; GitHub Actions workflow added, first remote run pending
 Outstanding issues: Redis Testcontainers wiring deferred to ACC-014; CI result not yet observed
+```
+
+```text
+Task: ACC-004
+Status: VERIFIED
+Implementation: JPA entities, repositories and V1 schema for users, customers, restaurants and riders.
+TDD: RED confirmed (schema validation: missing table [customers]); GREEN with migration; REFACTOR reviewed
+Tests: Unit 10 passed; Integration 7 passed
+Integration: Real PostgreSQL 17 via Testcontainers
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-004 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---
