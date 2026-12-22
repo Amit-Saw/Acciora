@@ -26,5 +26,8 @@ export function navigationFor(role: Role): NavItem[] {
 		items.push({ to: "/customer/restaurants", label: "Restaurants" }, { to: "/customer/orders", label: "Orders" });
 	}
 	if (role === "RESTAURANT") items.push({ to: "/restaurant/orders", label: "Orders" });
+	if (role === "RIDER") {
+		items.push({ to: "/rider/offers", label: "Offers" }, { to: "/rider/assignments", label: "Assignments" });
+	}
 	return items;
 }

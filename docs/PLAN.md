@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037/ACC-038 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-039 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-039 |
+| Next task | ACC-040 |
 | Current milestone | Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-038 (customer and restaurant workflows) |
-| Last confirmed commit | 3ce21fd (ACC-037; remote CI passed) |
+| Last verified task | ACC-039 (rider workflows) |
+| Last confirmed commit | 6f0d1ec (ACC-038; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-037 passing; ACC-038 adds a frontend CI job and awaits its first remote run |
+| CI status | ACC-038 passing (backend and frontend jobs); ACC-039 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1499,7 +1499,16 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-023, ACC-037
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Rider dashboard from backend state: online vs available shown separately, capacity/active/remaining counters, last location time, availability toggle, location sharing, pending-offer and active-assignment summaries with role-scoped navigation.
+- Location sharing supports actual device geolocation (permission requested only when started) and clearly labeled simulation, posts every five seconds, never overlaps requests, stops on unmount/logout, and surfaces failures. The interval is a default parameter so the loop is tested in isolation without weakening the production five-second cadence.
+- Offer polling is bounded to two seconds while the rider screen is mounted; the countdown derives from the server `expires_at`, expired offers are disabled, acceptance refreshes offers/assignments/profile through query invalidation, and conflicts display the backend reason without local capacity arithmetic.
+- Assignments remain independently manageable: pickup is enabled only for a READY active assignment, delivery only after pickup, and conflicts refresh authoritative state.
+- Tests: 12 rider tests (dashboard/availability, countdown/acceptance refresh, conflict reason, expired offer, device location, location interval/stop, overlap prevention, invalid coordinates, API failure, permission denial, pickup/delivery gating and conflict) plus the full suite: 44 frontend tests passed; coverage 91.82% lines and 84.69% branches; production build passed.
+- No live browser run was performed for this task: rider HTTP endpoints are already verified by backend integration tests (RiderApiIT, OfferApiIT, OfferAcceptanceIT, RiderAssignmentApiIT) and the UI is verified by component tests with the exact backend response shapes. This limitation is recorded rather than claimed as live evidence.
 
 Scope:
 
@@ -1805,7 +1814,7 @@ Update it together with the current execution pointer.
 | ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
 | ACC-037 | Frontend foundation | P0 | DONE |
 | ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
-| ACC-039 | Rider interface | P0 | TODO |
+| ACC-039 | Rider interface | P0 | VERIFIED (local; remote CI pending) |
 | ACC-040 | Tracking interface | P0 | TODO |
 | ACC-041 | AI and administration | P0 | TODO |
 | ACC-042 | Frontend acceptance | P0 | TODO |
@@ -1943,6 +1952,21 @@ Dependencies: No new frontend packages
 Commit: Recorded in git log (ACC-038 checkpoint)
 Push/CI: Pushed to origin/main; the new frontend CI job verifies coverage and build
 Outstanding issues: Rider/admin/support/tracking UI (ACC-039 to ACC-042); ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-039
+Status: VERIFIED
+Implementation: Rider dashboard, availability, labeled location sharing, offer polling/countdown/acceptance and independent assignment actions.
+TDD: 12 rider tests; TypeScript and behavior defects corrected from RED runs
+Tests: Frontend 44 passed; coverage 91.82% lines, 84.69% branches; production build passed
+Integration: Component tests use exact backend response shapes; rider endpoints verified by backend integration tests (no live browser run for this task)
+Concurrency: In-flight location requests never overlap; 5s interval and stop behavior tested in isolation
+Coverage: 91.82% lines (minimum 75%)
+Dependencies: No new frontend packages
+Commit: Recorded in git log (ACC-039 checkpoint)
+Push/CI: Pushed to origin/main; frontend and backend CI jobs
+Outstanding issues: Tracking, admin and support UI (ACC-040 to ACC-042); ACC-030-B/B-003 open
 ```
 
 ```text

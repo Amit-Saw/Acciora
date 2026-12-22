@@ -19,7 +19,16 @@ describe("LoginPage", () => {
 	});
 
 	it("authenticates with real credentials and redirects by role", async () => {
-		const fetchMock = vi.fn(async () => jsonResponse(loginBody("RIDER")));
+		const fetchMock = vi.fn(async (path: string) => {
+			if (path === "/api/auth/login") return jsonResponse(loginBody("RIDER"));
+			if (path.endsWith("/offers")) return jsonResponse({ offers: [] });
+			if (path.includes("/assignments?")) return jsonResponse({ assignments: [], page: 0, size: 20,
+				total_elements: 0, total_pages: 0 });
+			if (path.match(/\/api\/riders\/[^/]+$/)) return jsonResponse({ id: "actor-id",
+				display_name: "Rider", capacity: 2, active_assignments: 0, available_capacity: 2,
+				available: true, online: true, last_seen_at: null });
+			throw new Error(`Unexpected request: ${path}`);
+		});
 		vi.stubGlobal("fetch", fetchMock);
 		renderAt(<AppRoutes />, "/login");
 
@@ -27,7 +36,7 @@ describe("LoginPage", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "secret-password");
 		await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-		expect(await screen.findByRole("heading", { name: "Rider overview" })).toBeInTheDocument();
+		expect(await screen.findByRole("heading", { name: "Rider dashboard" })).toBeInTheDocument();
 		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe("/api/auth/login");
 		expect(JSON.parse(String(init.body))).toEqual({ email: "rider@example.com", password: "secret-password" });

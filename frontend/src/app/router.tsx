@@ -12,6 +12,9 @@ import { CreateOrderPage } from "../features/orders/CreateOrderPage";
 import { OrdersPage } from "../features/orders/OrdersPage";
 import { OrderDetailsPage } from "../features/orders/OrderDetailsPage";
 import { CustomerOverviewPage, RestaurantOverviewPage } from "../features/orders/OverviewPages";
+import { RiderDashboardPage } from "../features/rider/RiderDashboardPage";
+import { RiderOffersPage } from "../features/rider/RiderOffersPage";
+import { RiderAssignmentDetailsPage, RiderAssignmentsPage } from "../features/rider/RiderAssignmentsPage";
 
 function RootRedirect() {
 	const { user } = useAuth();
@@ -40,7 +43,10 @@ export function AppRoutes() {
 						<Route path="/restaurant/orders/:id" element={<OrderDetailsPage />} />
 					</Route>
 					<Route element={<ProtectedRoute roles={["RIDER"]} />}>
-						<Route path="/rider" element={<RoleHomePage role="RIDER" />} />
+						<Route path="/rider" element={<RiderDashboardPage />} />
+						<Route path="/rider/offers" element={<RiderOffersPage />} />
+						<Route path="/rider/assignments" element={<RiderAssignmentsPage />} />
+						<Route path="/rider/assignments/:id" element={<RiderAssignmentDetailsPage />} />
 					</Route>
 					<Route element={<ProtectedRoute roles={["ADMIN"]} />}>
 						<Route path="/admin" element={<RoleHomePage role="ADMIN" />} />
