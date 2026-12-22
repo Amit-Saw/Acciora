@@ -1,0 +1,36 @@
+name: acciora
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: acciora-postgres
+    environment:
+      POSTGRES_DB: acciora
+      POSTGRES_USER: acciora
+      POSTGRES_PASSWORD: acciora
+    ports:
+      - "5432:5432"
+    volumes:
+      - acciora-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acciora -d acciora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8.2
+    container_name: acciora-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - acciora-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  acciora-postgres-data:
+  acciora-redis-data:

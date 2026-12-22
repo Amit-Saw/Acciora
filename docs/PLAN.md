@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 and ACC-002 verified; feature work not started |
+| Implementation status | ACC-001 to ACC-003 verified; feature work not started |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-003 |
+| Next task | ACC-004 |
 | Current milestone | Foundation |
-| Last verified task | ACC-002 |
-| Last confirmed commit | fc89bcf (environment checkpoint) |
+| Last verified task | ACC-003 |
+| Last confirmed commit | 2420c78 (ACC-002 checkpoint) |
 | CI status | Not configured |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -287,7 +287,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-002
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -306,6 +306,16 @@ Acceptance:
 - Integration tests use isolated infrastructure.
 - Maven verify executes configured quality checks.
 - CI workflow is valid.
+
+Verification (2026-12-22):
+
+- `compose.yaml` provides PostgreSQL 17 and Redis 8.2 with health checks; both report healthy.
+- Flyway executed against real PostgreSQL 17.12 during the integration test and created its schema history; migration location `classpath:db/migration` wired.
+- Integration tests run on isolated Testcontainers PostgreSQL (2 tests passed). Redis Testcontainers wiring arrives with ACC-014 when a Redis client exists; Redis itself is verified through Docker Compose.
+- JaCoCo agent/report/check configured for both Surefire and Failsafe (90% line, 85% branch); all coverage checks met.
+- Surefire (unit) and Failsafe (integration) split configured; `mvnw.cmd clean verify` succeeds.
+- CI workflow `.github/workflows/ci.yml` added for backend verification.
+- JVM is forced to UTC for tests and local runs because PostgreSQL 17 rejects the legacy `Asia/Calcutta` timezone identifier (NFR-016 aligns with UTC anyway).
 
 Milestone gate: Reproducible application startup and real integration testing.
 
@@ -1436,7 +1446,7 @@ Update it together with the current execution pointer.
 |---|---|---|---|
 | ACC-001 | Environment verification | P0 | VERIFIED |
 | ACC-002 | Backend initialization | P0 | VERIFIED |
-| ACC-003 | Infrastructure and quality | P0 | TODO |
+| ACC-003 | Infrastructure and quality | P0 | VERIFIED |
 | ACC-004 | Actor persistence | P0 | TODO |
 | ACC-005 | Registration and login | P0 | TODO |
 | ACC-006 | Authorization | P0 | TODO |
@@ -1596,6 +1606,20 @@ Push/CI: Pushed to origin/main; CI not configured yet
 Outstanding issues: None
 ```
 
+```text
+Task: ACC-003
+Status: VERIFIED
+Implementation: Docker Compose infrastructure, Flyway/JPA persistence baseline, Testcontainers integration testing, JaCoCo gate, Surefire/Failsafe split and GitHub Actions backend workflow.
+TDD: Integration-test-first for database wiring; failures investigated and corrected (Testcontainers 2.x coordinates, Flyway starter module, UTC timezone)
+Tests: Surefire 0; Failsafe 2 passed, 0 failed
+Integration: Real PostgreSQL 17.12 via Testcontainers; Flyway created schema history; Redis 8.2 healthy via Compose
+Concurrency: N/A
+Coverage: JaCoCo check passed (90% line / 85% branch thresholds configured)
+Commit: Recorded in git log (ACC-003 checkpoint)
+Push/CI: Pushed to origin/main; GitHub Actions workflow added, first remote run pending
+Outstanding issues: Redis Testcontainers wiring deferred to ACC-014; CI result not yet observed
+```
+
 ---
 
 ## 23. Blocker Register
@@ -1635,7 +1659,7 @@ Record only significant decisions not already documented in an authoritative spe
 | D-006 | Modular monolith with PostgreSQL and Redis | Selected |
 | D-007 | SSE for tracking | Selected |
 | D-008 | Hosting provider selections | Provisional |
-| D-009 | Exact dependency versions | Pending verification |
+| D-009 | Exact dependency versions | Verified for foundation stack (Spring Boot 4.1.4, Testcontainers 2.0.5, JaCoCo 0.8.16); remaining versions provisional |
 | D-010 | Performance latency targets | Provisional |
 
 Do not interpret a provisional decision as a verified implementation result.

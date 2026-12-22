@@ -3,6 +3,17 @@ spring:
     name: acciora
   profiles:
     default: local
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/acciora}
+    username: ${DATABASE_USERNAME:acciora}
+    password: ${DATABASE_PASSWORD:acciora}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
 
 management:
   endpoints:
