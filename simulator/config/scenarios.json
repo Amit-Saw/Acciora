@@ -1,0 +1,39 @@
+{
+  "smoke": {
+    "riders": 2,
+    "restaurants": 1,
+    "customers": 2,
+    "orders": 4,
+    "riderCapacity": 2,
+    "arrivalRate": 2,
+    "timeoutSeconds": 180
+  },
+  "mandatory": {
+    "riders": 100,
+    "restaurants": 10,
+    "customers": 100,
+    "orders": 200,
+    "riderCapacity": 2,
+    "arrivalRate": 10,
+    "timeoutSeconds": 600
+  },
+  "evaluation": {
+    "riders": 100,
+    "restaurants": 10,
+    "customers": 100,
+    "orders": 300,
+    "riderCapacity": 2,
+    "arrivalRate": 2.5,
+    "timeoutSeconds": 900
+  },
+  "contention": {
+    "riders": 5,
+    "restaurants": 1,
+    "customers": 5,
+    "orders": 60,
+    "riderCapacity": 1,
+    "arrivalRate": 20,
+    "timeoutSeconds": 300,
+    "completeDeliveries": false
+  }
+}

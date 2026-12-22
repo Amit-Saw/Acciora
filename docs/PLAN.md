@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-033 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-034 locally verified; ACC-030-B live AI pending credentials; frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-034 |
+| Next task | ACC-035 |
 | Current milestone | Evaluation and Backend Acceptance (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-033 (local verification complete) |
-| Last confirmed commit | 6bd186e (ACC-032; remote CI passed) |
+| Last verified task | ACC-034 (local verification complete) |
+| Last confirmed commit | d908c94 (ACC-033; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-032 passing; ACC-033 awaiting commit/push and CI |
+| CI status | ACC-033 passing; ACC-034 is a standalone Node simulator not executed by backend CI |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1289,7 +1289,7 @@ This task may be completed earlier to support integration testing.
 
 Priority: P0
 Dependencies: ACC-023
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1324,7 +1324,16 @@ Mandatory requirement: G1.
 
 Priority: P0
 Dependencies: ACC-027, ACC-032, ACC-033
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Added a dependency-free Node.js 24 simulator under `simulator/`: CLI configuration with scenario presets (smoke, mandatory, evaluation, contention), actor provisioning through the evaluation endpoint, HMAC-signed payment events, order generation at a configurable arrival rate, five-second rider heartbeats, offer polling and concurrent acceptance, pickup/delivery completion, configurable ignored offers and offline riders, seeded randomness, bounded concurrency, per-operation latency percentiles and an honest JSON report. It uses only public HTTP endpoints and never touches the database.
+- Safety: remote targets require `--allow-remote`; tokens and the webhook secret are never written to reports; unfinished or failed work is reported as such with actual HTTP status counts.
+- Unit tests (`node --test`): 9 passed covering the mandatory preset, option overrides, invalid configuration, concurrency limiting, percentiles, failure accounting and payment signing.
+- Executed against the local backend (real PostgreSQL 17 and Redis 8.2, `EVAL_ENABLED=true`): the mandatory scenario provisioned 100 riders, 10 restaurants and 100 customers, then processed 200 orders at 10/s. Result: 200 created, paid, accepted, ready, assigned, picked up and delivered; 0 HTTP failures; integrity counters all zero (0 double assignments, 0 capacity violations, 0 counter inconsistencies, 0 invalid terminal assignments). Duration and latency percentiles are in the generated report.
+- Independent final database integrity queries after the run: active-assignment duplicates, capacity violations, rider counter mismatches and terminal orders with active assignments all returned zero; completed assignments equal delivered orders (210 = 210 including earlier smoke runs), and no order has multiple assignments.
+- The backend CI workflow does not execute the simulator; its evidence is the recorded mandatory run. Evaluation scenario (300 orders) remains ACC-035.
 
 Scope:
 
@@ -1753,8 +1762,8 @@ Update it together with the current execution pointer.
 | ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
 | ACC-031 | Operations APIs | P0 | DONE |
 | ACC-032 | Evaluation actors | P0 | DONE |
-| ACC-033 | Concurrency verification | P0 | VERIFIED (local; remote CI pending) |
-| ACC-034 | Mandatory simulator | P0 | TODO |
+| ACC-033 | Concurrency verification | P0 | DONE |
+| ACC-034 | Mandatory simulator | P0 | VERIFIED (local mandatory run; not part of backend CI) |
 | ACC-035 | Evaluation workload | P0 | TODO |
 | ACC-036 | Backend acceptance | P0 | TODO |
 | ACC-037 | Frontend foundation | P0 | TODO |
@@ -2271,8 +2280,22 @@ Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers; committed fixt
 Concurrency: RACE-01 to RACE-18 all have concurrent evidence; integrity queries clean
 Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-033 checkpoint)
-Push/CI: Pushed to origin/main; CI run pending for this commit
+Push/CI: Pushed to origin/main; CI run 51073915489 succeeded
 Outstanding issues: REC-04, REC-07 to REC-10 and REC-14 remain partial; ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-034
+Status: VERIFIED
+Implementation: Node.js end-to-end HTTP simulator with signed payments, heartbeats, offer handling and delivery.
+TDD: Config, metrics, signing and concurrency-limiter unit tests (9 passed); workflow defects found and fixed during live smoke runs
+Tests: Simulator unit 9 passed; mandatory live run 200/200 orders delivered
+Integration: Real local backend over HTTP with PostgreSQL 17 and Redis 8.2
+Concurrency: 100 rider pollers, concurrent acceptances, bounded request concurrency
+Coverage: N/A (standalone simulator; backend JaCoCo unaffected)
+Commit: Recorded in git log (ACC-034 checkpoint)
+Push/CI: Pushed to origin/main; backend CI does not execute the simulator
+Outstanding issues: ACC-035 evaluation workload pending; ACC-030-B/B-003 open
 ```
 
 ---

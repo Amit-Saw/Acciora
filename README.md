@@ -1404,6 +1404,24 @@ Reports should include:
 
 Exact simulator execution commands must be added after implementation.
 
+Implemented commands (run from `simulator/`, Node.js 24, no dependencies):
+
+```bash
+npm test                        # simulator unit tests (no external packages required)
+PAYMENT_WEBHOOK_SECRET=... npm run smoke
+PAYMENT_WEBHOOK_SECRET=... npm run mandatory
+PAYMENT_WEBHOOK_SECRET=... npm run evaluation
+PAYMENT_WEBHOOK_SECRET=... npm run contention
+```
+
+The backend must be running with `EVAL_ENABLED=true` for actor provisioning.
+Override the target and workload with flags such as
+`--base-url`, `--orders`, `--riders`, `--arrival-rate`, `--seed`,
+`--ignore-offer-ratio`, `--offline-rider-ratio` and `--report`.
+Remote (non-localhost) targets additionally require `--allow-remote`.
+Reports are written as JSON under `simulator/reports/`; access tokens are never
+included in a report.
+
 The simulator must report incomplete work honestly.
 
 With 100 riders and capacity two, only 200 simultaneous assignments are possible until capacity is released.

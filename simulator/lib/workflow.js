@@ -1,0 +1,433 @@
+import { signedPayment } from "./payments.js";
+import { limiter, seededRandom, sleep } from "./util.js";
+import { ApiError } from "./api.js";
+
+/**
+ * Drives the complete order workflow through public HTTP endpoints only:
+ * actor provisioning is done before construction, then order creation, signed
+ * payment, restaurant acceptance and preparation, rider heartbeats, offer
+ * polling/acceptance, pickup and delivery. Every counter in the report comes
+ * from observed HTTP outcomes; unfinished work is reported as unfinished.
+ */
+export class Simulation {
+
+	constructor({ api, config, actors, metrics }) {
+		this.api = api;
+		this.config = config;
+		this.actors = actors;
+		this.metrics = metrics;
+		this.random = seededRandom(config.seed);
+		this.runId = crypto.randomUUID();
+		this.startedAt = new Date();
+		this.orders = new Map();
+		this.riders = new Map(actors.riders.map(rider => [rider.id, {
+			...rider,
+			active: 0,
+			delivered: 0,
+			ignoring: this.random() < config.ignoreOfferRatio,
+			offline: this.random() < config.offlineRiderRatio,
+			rejectedOffers: 0,
+			maxObservedActive: 0
+		}]));
+		this.offers = { observed: 0, accepted: 0, rejected: 0, ignored: 0 };
+		this.unexpectedErrors = [];
+		this.capacityViolations = 0;
+		this.counterInconsistencies = 0;
+		this.terminalAssignmentViolations = 0;
+		this.producedOrders = 0;
+		this.failedSubmissions = 0;
+		this.stopped = false;
+		this.inflight = new Set();
+		this.handledOffers = new Set();
+		this.heartbeatTimer = null;
+		this.submitLimiter = limiter(32);
+		this.httpLimiter = limiter(32);
+	}
+
+	async run() {
+		await this.heartbeatOnce();
+		this.heartbeatTimer = setInterval(() => {
+			this.track(this.heartbeatOnce());
+		}, this.config.locationIntervalMs);
+		for (const rider of this.riders.values()) {
+			this.track(this.riderLoop(rider));
+		}
+		await this.produceOrders();
+		await this.awaitCompletion();
+		await this.stop();
+		await this.verifyFinalRiderState();
+		return this.report();
+	}
+
+	track(promise) {
+		const tracked = Promise.resolve(promise).catch(() => undefined).finally(() => this.inflight.delete(tracked));
+		this.inflight.add(tracked);
+		return tracked;
+	}
+
+	async stop() {
+		this.stopped = true;
+		clearInterval(this.heartbeatTimer);
+		await Promise.allSettled([...this.inflight]);
+	}
+
+	// ---------------------------------------------------------------- orders
+
+	async produceOrders() {
+		const intervalMs = 1000 / this.config.arrivalRate;
+		const started = Date.now();
+		for (let index = 0; index < this.config.orders; index++) {
+			const due = started + index * intervalMs;
+			await sleep(Math.max(0, due - Date.now()));
+			this.producedOrders++;
+			this.track(this.submitLimiter(() => this.submitOrder(index)));
+		}
+	}
+
+	async submitOrder(index) {
+		const customer = this.actors.customers[index % this.actors.customers.length];
+		const restaurant = this.actors.restaurants[index % this.actors.restaurants.length];
+		const deliveryLat = this.config.nearLat + (this.random() - 0.5) * 0.02;
+		const deliveryLng = this.config.nearLng + (this.random() - 0.5) * 0.02;
+		const total = 100 + (index % 5) * 10;
+		let order;
+		try {
+			const created = await this.api.post("createOrder", "/api/orders", {
+				token: customer.token,
+				headers: { "Idempotency-Key": crypto.randomUUID() },
+				body: {
+					restaurant_id: restaurant.id,
+					total: total.toFixed(2),
+					delivery_lat: deliveryLat,
+					delivery_lng: deliveryLng,
+					delivery_address: "Simulated delivery address"
+				}
+			});
+			order = {
+				id: created.body.id,
+				index,
+				customerId: customer.id,
+				restaurantId: restaurant.id,
+				total: total.toFixed(2),
+				created: true,
+				paid: false,
+				accepted: false,
+				ready: false,
+				assigned: false,
+				pickedUp: false,
+				delivered: false,
+				cancelled: false,
+				assignmentIds: new Set(),
+				lastError: null
+			};
+			this.orders.set(order.id, order);
+
+			const payment = signedPayment({
+				eventId: `${this.runId}-payment-${index}`,
+				orderId: order.id,
+				amount: total
+			}, this.config.webhookSecret);
+			await this.api.post("paymentWebhook", "/api/payments/webhook", {
+				rawBody: payment.body,
+				headers: { "X-Signature": payment.signature }
+			});
+			order.paid = true;
+
+			await this.api.post("acceptOrder", `/api/orders/${order.id}/status`, {
+				token: restaurant.token,
+				body: { status: "ACCEPTED" }
+			});
+			order.accepted = true;
+			this.track(sleep(this.config.prepDelayMs).then(() => this.markReady(order, restaurant)));
+		}
+		catch (error) {
+			if (order) {
+				order.lastError = describe(error);
+			}
+			else {
+				this.failedSubmissions++;
+			}
+		}
+	}
+
+	async markReady(order, restaurant) {
+		if (this.stopped && !order.accepted) {
+			return;
+		}
+		try {
+			await this.api.post("readyOrder", `/api/orders/${order.id}/status`, {
+				token: restaurant.token,
+				body: { status: "READY" }
+			});
+			order.ready = true;
+		}
+		catch (error) {
+			order.lastError = describe(error);
+		}
+	}
+
+	// ---------------------------------------------------------------- riders
+
+	async heartbeatOnce() {
+		await Promise.all([...this.riders.values()].filter(rider => !rider.offline).map(rider =>
+			this.httpLimiter(async () => {
+				try {
+					await this.api.post("heartbeat", `/api/riders/${rider.id}/location`, {
+						token: rider.token,
+						body: {
+							lat: this.config.nearLat + (this.random() - 0.5) * 0.01,
+							lng: this.config.nearLng + (this.random() - 0.5) * 0.01
+						}
+					});
+				}
+				catch {
+					// Metrics records the failure; dispatch simply treats the rider as stale.
+				}
+			})));
+	}
+
+	async riderLoop(rider) {
+		while (!this.stopped) {
+			if (!rider.offline) {
+				await this.pollOffers(rider);
+			}
+			await sleep(this.config.pollIntervalMs);
+		}
+	}
+
+	async pollOffers(rider) {
+		let offers;
+		try {
+			offers = (await this.api.get("listOffers", `/api/riders/${rider.id}/offers`, {
+				token: rider.token
+			})).body.offers ?? [];
+		}
+		catch {
+			return;
+		}
+		for (const offer of offers) {
+			if (this.handledOffers.has(offer.offer_id) || rider.active >= rider.capacity) {
+				continue;
+			}
+			this.handledOffers.add(offer.offer_id);
+			this.offers.observed++;
+			if (rider.ignoring) {
+				this.offers.ignored++;
+				continue;
+			}
+			try {
+				const accepted = await this.api.post("acceptOffer",
+					`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
+						token: rider.token,
+						body: {}
+					});
+				this.offers.accepted++;
+				rider.active++;
+				rider.maxObservedActive = Math.max(rider.maxObservedActive, rider.active);
+				if (accepted.body.active_assignments > accepted.body.capacity) {
+					this.capacityViolations++;
+				}
+				const order = this.orders.get(offer.order_id);
+				if (order) {
+					order.assigned = true;
+					order.assignmentIds.add(accepted.body.assignment_id);
+					if (this.config.completeDeliveries) {
+						this.track(this.deliverOrder(order, rider));
+					}
+				}
+			}
+			catch (error) {
+				rider.rejectedOffers++;
+				if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+					this.offers.rejected++;
+				}
+				else if (error instanceof ApiError) {
+					this.unexpectedErrors.push({ operation: error.operation, status: error.status,
+						code: error.code(), details: error.body?.details ?? null, message: error.message });
+				}
+				else {
+					this.unexpectedErrors.push({ operation: "acceptOffer", status: null,
+						code: error.name, message: error.message });
+				}
+				// Other failures are already recorded by the API metrics; the poller
+				// keeps running so one bad response cannot stop a rider.
+			}
+		}
+	}
+
+	async deliverOrder(order, rider) {
+		try {
+			const ready = await this.awaitReady(order, rider);
+			if (!ready) {
+				return;
+			}
+			await this.api.post("pickupOrder", `/api/orders/${order.id}/status`, {
+				token: rider.token,
+				body: { status: "PICKED_UP" }
+			});
+			order.pickedUp = true;
+			await this.api.post("deliverOrder", `/api/orders/${order.id}/status`, {
+				token: rider.token,
+				body: { status: "DELIVERED" }
+			});
+			order.delivered = true;
+			rider.delivered++;
+			rider.active--;
+		}
+		catch (error) {
+			order.lastError = describe(error);
+		}
+	}
+
+	async awaitReady(order, rider) {
+		const deadline = Date.now() + this.config.timeoutSeconds * 1000;
+		while (!this.stopped && Date.now() < deadline) {
+			try {
+				const { body } = await this.api.get("getOrder", `/api/orders/${order.id}`, {
+					token: rider.token
+				});
+				if (body.status === "READY") {
+					return true;
+				}
+				if (body.status === "DELIVERED" || body.status === "CANCELLED") {
+					order.cancelled = body.status === "CANCELLED";
+					return false;
+				}
+			}
+			catch {
+				// Retry until the deadline; a transient read failure is not success.
+			}
+			await sleep(300);
+		}
+		return false;
+	}
+
+	// ------------------------------------------------------------- completion
+
+	async awaitCompletion() {
+		const deadline = Date.now() + this.config.timeoutSeconds * 1000;
+		while (Date.now() < deadline) {
+			await sleep(250);
+			if (this.producedOrders === this.config.orders && this.allTerminal()) {
+				return;
+			}
+			if (this.stopped) {
+				return;
+			}
+		}
+	}
+
+	allTerminal() {
+		if (this.orders.size + this.failedSubmissions < this.producedOrders) {
+			return false;
+		}
+		return [...this.orders.values()].every(order => order.delivered || order.cancelled
+			|| (!this.config.completeDeliveries && order.assigned)
+			|| (order.lastError !== null && !order.assigned
+				&& (!order.created || !order.paid || !order.accepted)));
+	}
+
+	async verifyFinalRiderState() {
+		for (const rider of this.riders.values()) {
+			try {
+				const { body } = await this.api.get("getRiderProfile", `/api/riders/${rider.id}`, {
+					token: rider.token
+				});
+				if (body.active_assignments < 0 || body.active_assignments > body.capacity) {
+					this.capacityViolations++;
+				}
+				if (body.active_assignments !== rider.active) {
+					this.counterInconsistencies++;
+				}
+				if (body.active_assignments !== body.capacity - body.available_capacity) {
+					this.counterInconsistencies++;
+				}
+			}
+			catch {
+				// The failure is already recorded by the API metrics.
+			}
+		}
+	}
+
+	// ----------------------------------------------------------------- report
+
+	report() {
+		const orders = [...this.orders.values()];
+		const count = predicate => orders.filter(predicate).length;
+		const doubleAssignments = count(order => order.assignmentIds.size > 1);
+		this.terminalAssignmentViolations = [...this.riders.values()].filter(rider => rider.active < 0).length;
+		const submitted = this.producedOrders;
+		const delivered = count(order => order.delivered);
+		const integrity = {
+			double_assignments: doubleAssignments,
+			capacity_violations: this.capacityViolations,
+			counter_inconsistencies: this.counterInconsistencies,
+			terminal_assignment_violations: this.terminalAssignmentViolations
+		};
+		const integrityClean = Object.values(integrity).every(value => value === 0);
+		const workflowComplete = this.config.completeDeliveries
+			? delivered === this.config.orders
+			: count(order => order.assigned) > 0;
+		const finishedAt = new Date();
+		return {
+			scenario: this.config.scenario,
+			base_url: this.config.baseUrl,
+			started_at: this.startedAt.toISOString(),
+			finished_at: finishedAt.toISOString(),
+			duration_seconds: Math.round((finishedAt - this.startedAt) / 100) / 10,
+			config: publicConfig(this.config),
+			actors: {
+				riders: this.actors.riders.length,
+				restaurants: this.actors.restaurants.length,
+				customers: this.actors.customers.length
+			},
+			orders: {
+				submitted,
+				created: count(order => order.created),
+				paid: count(order => order.paid),
+				accepted: count(order => order.accepted),
+				ready: count(order => order.ready),
+				assigned: count(order => order.assigned),
+				picked_up: count(order => order.pickedUp),
+				delivered,
+				cancelled: count(order => order.cancelled),
+				awaiting_assignment: count(order => order.created && !order.assigned && !order.delivered
+					&& !order.cancelled),
+				not_created: submitted - count(order => order.created)
+			},
+			offers: this.offers,
+			rejected_acceptances_by_rider: [...this.riders.values()]
+				.reduce((total, rider) => total + rider.rejectedOffers, 0),
+			ignoring_riders: [...this.riders.values()].filter(rider => rider.ignoring).length,
+			offline_riders: [...this.riders.values()].filter(rider => rider.offline).length,
+			unexpected_errors: this.unexpectedErrors,
+			failures: this.metrics.failuresSummary(),
+			latency_ms: this.metrics.summary(),
+			integrity,
+			pending_orders: orders.filter(order => !order.delivered && !order.cancelled).slice(0, 20).map(order => ({
+				id: order.id,
+				ready: order.ready,
+				assigned: order.assigned,
+				picked_up: order.pickedUp,
+				assignments: order.assignmentIds.size,
+				last_error: order.lastError
+			})),
+			passed: integrityClean && workflowComplete,
+			pass_criteria: this.config.completeDeliveries
+				? "all submitted orders delivered and integrity counters zero"
+				: "at least one order assigned and integrity counters zero"
+		};
+	}
+}
+
+function publicConfig(config) {
+	const { webhookSecret, ...visible } = config;
+	return { ...visible, webhookSecret: webhookSecret ? "<redacted>" : "" };
+}
+
+function describe(error) {
+	if (error instanceof ApiError) {
+		return `${error.operation}: HTTP ${error.status}${error.code() ? ` (${error.code()})` : ""}`;
+	}
+	return `${error.name}: ${error.message}`;
+}
