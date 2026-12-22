@@ -1747,7 +1747,7 @@ Do not wrap the response inside a data field.
 - Return actor identifiers rather than unrelated user identifiers.
 - Use the requested rider capacity.
 - Generate restaurant locations near the supplied coordinates.
-- Initialize rider locations according to the approved evaluation policy.
+- Initialize riders as available, with a fresh location at the supplied `near` coordinates (owner-approved policy). Normal location freshness, capacity and authorization checks still apply; provisioning does not keep a rider online indefinitely.
 - Ensure generated actors can immediately access their permitted APIs.
 - Do not create fake identifiers or placeholder tokens.
 - Do not delete existing actors or orders during generation.

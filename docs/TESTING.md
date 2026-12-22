@@ -642,6 +642,9 @@ Delay thresholds and reason precedence must follow approved requirements.
 | EVAL-14 | Verify required order response fields |
 | EVAL-15 | Verify evaluator-compatible payment signature |
 | EVAL-16 | Verify public OpenAPI documentation |
+| EVAL-17 | Roll back persisted actors and clean partial Redis writes when provisioning fails |
+| EVAL-18 | Reject fractional, string-coerced, overflowing and excessive actor counts before persistence |
+| EVAL-19 | Preserve full-range initial location metadata without silently clamping polar coordinates into GEO |
 
 ---
 

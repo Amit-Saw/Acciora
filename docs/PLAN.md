@@ -39,8 +39,8 @@ Do not treat this document as a replacement for detailed specifications.
 | Development methodology | Requirement-level TDD |
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
-| Current phase | AI support and administrative operations |
-| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
+| Current phase | Evaluation and backend acceptance |
+| Implementation status | ACC-001 to ACC-029, ACC-030-A, ACC-031 and ACC-032 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-032 |
-| Current milestone | AI Support and Operations (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-031 (local verification complete) |
-| Last confirmed commit | 9aa9712 (ACC-030-A; remote CI passed) |
+| Next task | ACC-033 |
+| Current milestone | Evaluation and Backend Acceptance (M7 live-AI gate remains blocked) |
+| Last verified task | ACC-032 (local verification complete) |
+| Last confirmed commit | c7bcd3a (ACC-031; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-030-A passing; ACC-031 awaiting commit/push and CI |
+| CI status | ACC-031 passing; ACC-032 awaiting commit/push and CI |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1218,7 +1218,7 @@ Verification status (2026-12-22): fallback facts, server-derived identity and pr
 
 Priority: P0
 Dependencies: ACC-028, ACC-029
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1227,6 +1227,7 @@ Progress (2026-12-22):
 - Delays reuse DelayClassificationService, scan active candidates in stable batches of 100, filter by primary reason before pagination, and return exact totals without retaining all result DTOs. Time filters refer to order creation. Delay duration is whole minutes beyond the classifier threshold (dispatch threshold for NO_RIDER_AVAILABLE); RIDER_OFFLINE is null because current evidence lacks a last-seen timestamp. No duration is invented.
 - TDD: 5 API tests failed on missing routes after correcting fixture timestamp binding; 2 duration tests failed expected-value assertions before implementation. GREEN and refactor verified with full Maven clean verify: 245 unit/MockMvc cases, 227 integration tests, no failures/errors/skips, JaCoCo gates passed. OperationsApiIT includes 9 scenarios, including actual database metrics, dispatch/assignment changes, role denial, rider eligibility, invalid filters and a delay beyond the first 100 candidates.
 - No schema or infrastructure changes. Classification scans still perform per-order evidence queries; workload performance is not yet measured. ACC-030-B/B-003 and previously recorded cancellation/dispatch reconciliation gaps remain open; ACC-031 does not verify the overall M7 gate.
+- Checkpoint c7bcd3a pushed to origin/main; exact-commit CI run 51065786550 succeeded.
 
 Scope:
 
@@ -1252,7 +1253,17 @@ Milestone gate: M7 verified.
 
 Priority: P0
 Dependencies: ACC-006, ACC-015
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- POST /api/eval/actors is registered only with EVAL_ENABLED=true; default mode has no provisioning controller/service and returns 404 even for administrators. Only the exact POST path is public; ordinary authorization is unchanged.
+- Persists unique users and actor profiles, issues tokens through TokenService, uses requested rider capacity, and returns the exact unwrapped riders/restaurants/customers response. Password hashes are deliberately unusable; no shared evaluation login password or bulk password hashing.
+- Owner approved initialization option 1: riders start available with a fresh location at near, using normal Redis writes and expiry; restaurants use the same coordinates. No perpetual-online or dispatch bypass. Existing Lua already preserves full-range latitude metadata without clamping into Redis GEO; polar GEO discovery remains an existing limitation (B-006), not a provisioning failure.
+- Validates nested coordinates, required non-negative integer counts, positive integer capacity, and at most 1000 total actors. Fractional/string-coerced/overflowing integers are rejected before persistence. Default token lifetime is 1800 seconds; evaluation deployments must keep JWT_EXPIRATION_SECONDS longer than setup plus workload.
+- A PostgreSQL transaction covers provisioning. Initial Redis IDs are registered for request-scoped cleanup on rollback, including writes whose response was lost. Redis cleanup failure is logged without replacing the original failure; no durable rider record remains eligible. PostgreSQL and Redis are not claimed to share an atomic transaction.
+- TDD: initial focused run had 7 expected HTTP-status assertion failures (missing endpoint/public path), 1 passing test, and no setup errors. GREEN and additional failure/boundary coverage pass. Final clean verify: 245 unit/MockMvc cases and 241 integration tests, no failures/errors/skips; line coverage 93.87%, branch coverage 86.59%. The 14 evaluation ITs include committed provisioning, 100-rider/10-restaurant/100-customer workload, 1000-actor request, ordinary JWT access/ownership, disabled mode, polar metadata and partial-write rollback.
+- README usage, approved initialization policy in API_CONTRACT, and justified test scenarios updated. No schema or dependency changes. ACC-030-B/B-003 and cancellation/dispatch reconciliation gaps remain open; next task ACC-033 must address the dispatch verification gaps.
 
 Scope:
 
@@ -1730,8 +1741,8 @@ Update it together with the current execution pointer.
 | ACC-028 | Delay classification | P0 | VERIFIED |
 | ACC-029 | AI tools | P0 | VERIFIED |
 | ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
-| ACC-031 | Operations APIs | P0 | VERIFIED (local; remote CI pending) |
-| ACC-032 | Evaluation actors | P0 | TODO |
+| ACC-031 | Operations APIs | P0 | DONE |
+| ACC-032 | Evaluation actors | P0 | VERIFIED (local; remote CI pending) |
 | ACC-033 | Concurrency verification | P0 | TODO |
 | ACC-034 | Mandatory simulator | P0 | TODO |
 | ACC-035 | Evaluation workload | P0 | TODO |
@@ -2251,6 +2262,7 @@ Outstanding issues: ACC-030-B live tool calling blocked on AI provider credentia
 | B-003 | Live AI model and credentials not verified | ACC-030 | OPEN |
 | B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
 | B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN |
+| B-006 | Existing Redis GEO discovery supports latitude only within ±85.05112878°, although full-range location metadata is preserved. Evaluation provisioning accepts full-range coordinates, but dispatch at polar latitudes is not supported; no contract narrowing or polar-dispatch implementation was introduced in ACC-032. | ACC-015 / ACC-036 | OPEN (documented evaluation example uses non-polar coordinates) |
 
 An OPEN verification item does not automatically block unrelated tasks.
 

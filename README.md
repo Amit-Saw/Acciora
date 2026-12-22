@@ -928,6 +928,11 @@ The response includes at minimum:
 
 The evaluation endpoint is disabled by default.
 
+Set `EVAL_ENABLED=true` only in an isolated evaluation environment, then call
+`POST /api/eval/actors` without ordinary JWT authentication. Disabled mode returns
+404. Each request creates an independent persisted actor set, with at most 1,000
+actors in total.
+
 When explicitly enabled, it accepts:
 
 ```json
@@ -970,6 +975,17 @@ Response structure:
 ```
 
 Generated actors use ordinary application authentication and authorization.
+
+Riders start available, with the requested capacity and a fresh location at
+`near`; restaurants are created at the same coordinates. Riders must keep sending
+ordinary location updates (normally every five seconds); initial provisioning
+does not bypass the normal offline threshold. Full-range latitude metadata is
+preserved, but Redis GEO discovery only supports ±85.05112878°.
+
+Tokens use `JWT_EXPIRATION_SECONDS` (default 1,800 seconds). Keep this longer than
+the entire workload, including setup. Generated accounts have no reusable login
+password; use the returned tokens. Failed provisioning rolls back PostgreSQL and
+attempts to remove only that request's initial Redis locations.
 
 ### Rider Offers
 

@@ -42,6 +42,9 @@ public class SecurityConfiguration {
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 						// The payment webhook authenticates requests through its HMAC signature instead of JWT.
 						.requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
+						// Only the opt-in evaluation configuration registers this handler.
+						// Permit the exact method/path so disabled mode returns 404.
+						.requestMatchers(HttpMethod.POST, "/api/eval/actors").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/docs", "/docs/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())

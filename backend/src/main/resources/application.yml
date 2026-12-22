@@ -27,6 +27,8 @@ spring:
             model: ${AI_MODEL:}
 
 acciora:
+  evaluation:
+    enabled: ${EVAL_ENABLED:false}
   jwt:
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:acciora}
