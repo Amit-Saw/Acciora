@@ -24,9 +24,9 @@ public interface RiderLocationStore {
 	 * Removes GEO and last-seen entries whose stored update is older than the
 	 * cutoff, rechecking the latest update so a newly refreshed rider is kept.
 	 *
-	 * @return number of members removed
+	 * @return rider ids that were removed
 	 */
-	int cleanup(Instant cutoff, int batchSize);
+	List<UUID> cleanup(Instant cutoff, int batchSize);
 
 	void remove(UUID riderId);
 }

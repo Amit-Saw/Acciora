@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-026 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-027 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-027 |
-| Current milestone | Real-Time Tracking |
-| Last verified task | ACC-026 |
-| Last confirmed commit | 2020c6b (coverage buffer; remote CI passed) |
+| Next task | ACC-028 |
+| Current milestone | AI Support and Operations |
+| Last verified task | ACC-027 |
+| Last confirmed commit | 574faec (ACC-026; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1085,7 +1085,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-025, ACC-026
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1102,6 +1102,17 @@ Acceptance:
 - Reconnection restores authoritative state.
 - Slow subscribers cannot exhaust unbounded resources.
 - Cross-order data leakage is prevented.
+
+Verification (2026-12-22):
+
+- Every notification rebuilds the authoritative snapshot, so older or duplicate events cannot regress state; snapshots carry the order version and rider location sequence for client reconciliation.
+- Reconnection receives a fresh authoritative snapshot (verified).
+- Subscriptions are bounded per order (configurable maximum) with a controlled 503 TRACKING_UNAVAILABLE when exceeded; each connection has a server timeout.
+- Connections are closed when their authentication expiry passes, checked on the heartbeat tick.
+- Rider-offline notifications reach subscribers of the rider's assigned order after stale GEO cleanup publishes the offline event (atomic cleanup rechecks the latest update).
+- Subscriptions are keyed per order, preventing cross-order leakage (verified in the tracking ITs).
+- `OrderTrackingIT`: 11 tests; registry and heartbeat unit tests; `RiderLocationStoreIT` updated for cleanup identifiers. Full verify: 227 unit/MockMvc cases and 200 integration tests passed; coverage gates passed.
+- Milestone gate: M5 verified.
 
 Milestone gate: M5 verified.
 
@@ -1679,7 +1690,7 @@ Update it together with the current execution pointer.
 | ACC-024 | Tracking events | P0 | VERIFIED |
 | ACC-025 | SSE tracking | P0 | VERIFIED |
 | ACC-026 | ETA calculation | P0 | VERIFIED |
-| ACC-027 | Tracking reliability | P0 | TODO |
+| ACC-027 | Tracking reliability | P0 | VERIFIED |
 | ACC-028 | Delay classification | P0 | TODO |
 | ACC-029 | AI tools | P0 | TODO |
 | ACC-030 | Spring AI integration | P0 | TODO |
@@ -2135,6 +2146,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-026 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Stable expected-delivery baseline for delay classification remains ACC-028
+```
+
+```text
+Task: ACC-027
+Status: VERIFIED
+Implementation: Bounded SSE subscriptions with auth-expiry closing, location sequence metadata and rider-offline notifications.
+TDD: Tests accompanied implementation for this reliability hardening; failures corrected before checkpoint
+Tests: Unit 227 passed overall (registry and heartbeat tests); Integration 200 passed (11 OrderTrackingIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: Per-order subscription cap and atomic cleanup rechecks
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-027 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---

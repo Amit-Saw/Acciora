@@ -52,4 +52,17 @@ public class TrackingEventPublisher {
 
 		redis.convertAndSend(properties.trackingChannel(), mapper.writeValueAsString(event));
 	}
+
+	public void riderOffline(UUID riderId) {
+		Map<String, Object> event = new LinkedHashMap<>();
+		event.put("event_id", UUID.randomUUID());
+		event.put("event_type", "RIDER_OFFLINE");
+		event.put("aggregate_type", "RIDER");
+		event.put("aggregate_id", riderId);
+		event.put("occurred_at", clock.instant());
+		event.put("schema_version", 1);
+		event.put("payload", Map.of("rider_id", riderId));
+
+		redis.convertAndSend(properties.trackingChannel(), mapper.writeValueAsString(event));
+	}
 }

@@ -6,5 +6,6 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties(prefix = "acciora.tracking")
-public record TrackingProperties(@Min(1) long heartbeatIntervalMs, @Min(1) long timeoutSeconds) {
+public record TrackingProperties(@Min(1) long heartbeatIntervalMs, @Min(1) long timeoutSeconds,
+		@Min(1) int maxSubscribersPerOrder) {
 }

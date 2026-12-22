@@ -41,6 +41,7 @@ acciora:
   tracking:
     heartbeat-interval-ms: ${SSE_HEARTBEAT_MS:15000}
     timeout-seconds: ${SSE_TIMEOUT_SECONDS:300}
+    max-subscribers-per-order: ${SSE_MAX_SUBSCRIBERS_PER_ORDER:50}
   eta:
     earth-radius-km: 6371
     road-factor: ${ETA_ROAD_FACTOR:1.25}

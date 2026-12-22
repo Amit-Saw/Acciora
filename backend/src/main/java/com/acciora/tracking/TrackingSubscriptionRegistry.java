@@ -5,21 +5,40 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Bounded per-instance registry of SSE subscriptions. */
+/**
+ * Bounded per-instance registry of SSE subscriptions. Each subscription keeps
+ * the authentication expiry so connections cannot outlive their token.
+ */
 @Component
 public class TrackingSubscriptionRegistry {
 
-	private final Map<UUID, Set<SseEmitter>> subscriptions = new ConcurrentHashMap<>();
+	private final int maxPerOrder;
 
-	public void register(UUID orderId, SseEmitter emitter) {
-		subscriptions.computeIfAbsent(orderId, key -> ConcurrentHashMap.newKeySet()).add(emitter);
+	private final Map<UUID, Map<SseEmitter, Instant>> subscriptions = new ConcurrentHashMap<>();
+
+	public TrackingSubscriptionRegistry(TrackingProperties properties) {
+		this.maxPerOrder = properties.maxSubscribersPerOrder();
+	}
+
+	public boolean register(UUID orderId, SseEmitter emitter, Instant expiresAt) {
+		Map<SseEmitter, Instant> emitters = subscriptions.computeIfAbsent(orderId,
+				key -> new ConcurrentHashMap<>());
+		synchronized (emitters) {
+			if (emitters.size() >= maxPerOrder) {
+				return false;
+			}
+			emitters.put(emitter, expiresAt);
+			return true;
+		}
 	}
 
 	public void unregister(UUID orderId, SseEmitter emitter) {
@@ -30,17 +49,27 @@ public class TrackingSubscriptionRegistry {
 	}
 
 	public Set<SseEmitter> emitters(UUID orderId) {
-		return Set.copyOf(subscriptions.getOrDefault(orderId, Set.of()));
+		return Set.copyOf(subscriptions.getOrDefault(orderId, Map.of()).keySet());
 	}
 
 	public List<SseEmitter> allEmitters() {
 		List<SseEmitter> all = new ArrayList<>();
-		subscriptions.values().forEach(all::addAll);
+		subscriptions.values().forEach(emitters -> all.addAll(emitters.keySet()));
 		return all;
 	}
 
 	public int subscriberCount(UUID orderId) {
-		return subscriptions.getOrDefault(orderId, Set.of()).size();
+		return subscriptions.getOrDefault(orderId, Map.of()).size();
+	}
+
+	public Map<UUID, List<SseEmitter>> expiredSubscriptions(Instant now) {
+		Map<UUID, List<SseEmitter>> expired = new LinkedHashMap<>();
+		subscriptions.forEach((orderId, emitters) -> emitters.forEach((emitter, expiresAt) -> {
+			if (expiresAt != null && !expiresAt.isAfter(now)) {
+				expired.computeIfAbsent(orderId, key -> new ArrayList<>()).add(emitter);
+			}
+		}));
+		return expired;
 	}
 
 	public boolean send(SseEmitter emitter, String eventName, Object data) {

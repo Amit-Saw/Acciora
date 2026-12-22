@@ -162,9 +162,11 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 		Thread.sleep(60);
 		store.update(refreshed, LAT, LNG, null, Duration.ofSeconds(60));
 
-		int removed = store.cleanup(cutoff, 100);
+		java.util.List<UUID> removedIds = store.cleanup(cutoff, 100);
 
-		assertTrue(removed >= 1);
+		assertFalse(removedIds.isEmpty());
+		assertTrue(removedIds.contains(stale));
+		assertFalse(removedIds.contains(refreshed));
 		assertNull(redis.opsForZSet().score(lastSeenKey(), stale.toString()));
 		assertNotNull(redis.opsForZSet().score(lastSeenKey(), refreshed.toString()),
 				"cleanup must recheck the latest update before removal");

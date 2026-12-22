@@ -10,7 +10,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,11 +54,16 @@ public class TrackingEventDispatcher implements MessageListener {
 			return; // malformed notification; snapshots remain authoritative
 		}
 		String aggregateType = root.path("aggregate_type").asText();
+		String eventType = root.path("event_type").asText();
 		UUID aggregateId;
 		try {
 			aggregateId = UUID.fromString(root.path("aggregate_id").asText());
 		}
 		catch (IllegalArgumentException exception) {
+			return;
+		}
+		if ("RIDER_OFFLINE".equals(eventType) && "RIDER".equals(aggregateType)) {
+			notifyRiderOffline(aggregateId);
 			return;
 		}
 		List<UUID> orderIds = switch (aggregateType) {
@@ -67,6 +74,15 @@ public class TrackingEventDispatcher implements MessageListener {
 			default -> List.of();
 		};
 		orderIds.forEach(this::pushToSubscribers);
+	}
+
+	private void notifyRiderOffline(UUID riderId) {
+		assignments.findAllByRiderIdAndStatus(riderId, AssignmentStatus.ACTIVE).forEach(assignment -> {
+			UUID orderId = assignment.getOrder().getId();
+			Map<String, Object> data = Map.of("order_id", orderId, "rider_id", riderId, "online", false,
+					"timestamp", Instant.now());
+			registry.emitters(orderId).forEach(emitter -> registry.send(emitter, "rider_offline", data));
+		});
 	}
 
 	private void pushToSubscribers(UUID orderId) {

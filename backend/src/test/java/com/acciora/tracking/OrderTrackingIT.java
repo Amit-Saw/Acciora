@@ -126,6 +126,7 @@ class OrderTrackingIT extends IntegrationTestSupport {
 			assertTrue(content.contains("\"online\":true"), content);
 			assertTrue(content.contains("\"eta_availability\":\"AVAILABLE\""), content);
 			assertTrue(content.contains("\"eta_minutes\":"), content);
+			assertTrue(content.contains("\"sequence\":"), content);
 		}
 		assertEquals(4, registry.subscriberCount(order.getId()));
 	}
@@ -217,6 +218,20 @@ class OrderTrackingIT extends IntegrationTestSupport {
 				.andReturn();
 
 		assertTrue(result.getResponse().getContentAsString().contains("\"status\":\"CANCELLED\""));
+	}
+
+	@Test
+	void shouldNotifySubscribersWhenAssignedRiderGoesOffline() throws Exception {
+		MvcResult result = subscribe(customerToken);
+		locations.remove(rider.getId());
+
+		dispatcher.dispatch("""
+				{"event_id":"%s","event_type":"RIDER_OFFLINE","aggregate_type":"RIDER","aggregate_id":"%s","occurred_at":"%s","payload":{}}
+				""".formatted(UUID.randomUUID(), rider.getId(), Instant.now()));
+
+		String content = result.getResponse().getContentAsString();
+		assertTrue(content.contains("event:rider_offline"), content);
+		assertTrue(content.contains(order.getId().toString()), content);
 	}
 
 	private MvcResult subscribe(String token) throws Exception {

@@ -24,10 +24,15 @@ public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-	@ExceptionHandler(WebhookSignatureException.class)
-	ResponseEntity<ErrorResponse> handleWebhookSignature(WebhookSignatureException exception,
+	@ExceptionHandler(WebhookSignatureException.class)	ResponseEntity<ErrorResponse> handleWebhookSignature(WebhookSignatureException exception,
 			HttpServletRequest request) {
 		return build(request, HttpStatus.UNAUTHORIZED, exception.getCode(), exception.getMessage());
+	}
+
+	@ExceptionHandler(ServiceUnavailableException.class)
+	ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.SERVICE_UNAVAILABLE, exception.getCode(), exception.getMessage());
 	}
 
 	@ExceptionHandler(RedisConnectionFailureException.class)

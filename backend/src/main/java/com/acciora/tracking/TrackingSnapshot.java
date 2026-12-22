@@ -18,7 +18,7 @@ public record TrackingSnapshot(
 		long orderVersion,
 		Instant timestamp) {
 
-	public record RiderPosition(double lat, double lng, Instant updatedAt, boolean online) {
+	public record RiderPosition(double lat, double lng, Instant updatedAt, boolean online, long sequence) {
 	}
 
 	public boolean isTerminal() {

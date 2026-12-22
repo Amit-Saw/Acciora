@@ -75,7 +75,7 @@ public class TrackingSnapshotService {
 		return new TrackingSnapshot(order.getId(), order.getStatus(), order.getPaymentStatus(), riderId,
 				(location == null) ? null
 						: new TrackingSnapshot.RiderPosition(location.latitude(), location.longitude(),
-								location.updatedAt(), online),
+								location.updatedAt(), online, location.sequence()),
 				eta.minutes(), eta.estimatedArrivalAt(), eta.availability().name(), order.getVersion(), now);
 	}
 

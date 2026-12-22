@@ -32,7 +32,7 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 
 	private static final DefaultRedisScript<Long> UPDATE_SCRIPT = loadScript("redis/rider-location-update.lua");
 
-	private static final DefaultRedisScript<Long> CLEANUP_SCRIPT = loadScript("redis/rider-location-cleanup.lua");
+	private static final DefaultRedisScript<List> CLEANUP_SCRIPT = loadListScript("redis/rider-location-cleanup.lua");
 
 	private final StringRedisTemplate redis;
 
@@ -96,10 +96,11 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 	}
 
 	@Override
-	public int cleanup(Instant cutoff, int batchSize) {
-		Long removed = redis.execute(CLEANUP_SCRIPT, List.of(lastSeenKey(), geoKey()),
+	public List<UUID> cleanup(Instant cutoff, int batchSize) {
+		List<?> removed = redis.execute(CLEANUP_SCRIPT, List.of(lastSeenKey(), geoKey()),
 				Long.toString(cutoff.toEpochMilli()), Integer.toString(batchSize), prefix() + "rider:");
-		return removed == null ? 0 : removed.intValue();
+		return (removed == null) ? List.of()
+				: removed.stream().map(id -> UUID.fromString(id.toString())).toList();
 	}
 
 	@Override
@@ -153,6 +154,18 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 			DefaultRedisScript<Long> script = new DefaultRedisScript<>();
 			script.setScriptText(new String(input.readAllBytes(), StandardCharsets.UTF_8));
 			script.setResultType(Long.class);
+			return script;
+		}
+		catch (IOException exception) {
+			throw new UncheckedIOException("Rider location script is unavailable", exception);
+		}
+	}
+
+	private static DefaultRedisScript<List> loadListScript(String resource) {
+		try (var input = new ClassPathResource(resource).getInputStream()) {
+			DefaultRedisScript<List> script = new DefaultRedisScript<>();
+			script.setScriptText(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+			script.setResultType(List.class);
 			return script;
 		}
 		catch (IOException exception) {

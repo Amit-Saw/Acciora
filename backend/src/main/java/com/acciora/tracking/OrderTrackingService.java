@@ -4,6 +4,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.acciora.shared.error.ServiceUnavailableException;
+
 import java.util.UUID;
 
 @Service
@@ -29,7 +31,10 @@ public class OrderTrackingService {
 	public SseEmitter subscribe(UUID orderId, Jwt jwt) {
 		TrackingSnapshot snapshot = snapshots.authorizedSnapshot(orderId, jwt);
 		SseEmitter emitter = new SseEmitter(properties.timeoutSeconds() * 1000L);
-		registry.register(orderId, emitter);
+		if (!registry.register(orderId, emitter, jwt.getExpiresAt())) {
+			throw new ServiceUnavailableException("TRACKING_UNAVAILABLE",
+					"Too many tracking subscriptions for this order.");
+		}
 		emitter.onCompletion(() -> registry.unregister(orderId, emitter));
 		emitter.onTimeout(() -> registry.unregister(orderId, emitter));
 		emitter.onError(exception -> registry.unregister(orderId, emitter));

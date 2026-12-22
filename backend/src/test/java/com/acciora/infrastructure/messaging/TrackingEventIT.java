@@ -49,6 +49,7 @@ class TrackingEventIT extends IntegrationTestSupport {
 	@Autowired private StringRedisTemplate redis;
 	@Autowired private OutboxProperties properties;
 	@Autowired private OutboxPublisher publisher;
+	@Autowired private TrackingEventPublisher trackingPublisher;
 	@Autowired private TokenService tokens;
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private TransactionTemplate transactions;
@@ -166,6 +167,16 @@ class TrackingEventIT extends IntegrationTestSupport {
 		publisher.publishBatch();
 
 		assertNoMessage(orderId.toString());
+	}
+
+	@Test
+	void shouldPublishRiderOfflineNotifications() throws Exception {
+		UUID offlineRider = UUID.randomUUID();
+
+		trackingPublisher.riderOffline(offlineRider);
+
+		String message = awaitMessage(offlineRider.toString());
+		assertTrue(message.contains("RIDER_OFFLINE"));
 	}
 
 	private String awaitMessage(String fragment) throws InterruptedException {
