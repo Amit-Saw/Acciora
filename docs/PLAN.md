@@ -109,15 +109,15 @@ Do not repeatedly reread completed task descriptions.
 
 | Field | Value |
 |---|---|
-| Active task | None |
-| Next task | ACC-001 |
+| Active task | ACC-001 |
+| Next task | ACC-002 |
 | Current milestone | Foundation |
 | Last verified task | None |
-| Last confirmed commit | Not recorded |
+| Last confirmed commit | 0c2f271 (docs baseline) |
 | CI status | Not configured |
 | Deployment status | Not deployed |
-| Active blocker | Docker container execution verification pending |
-| Owner decision pending | Exact dependency compatibility verification |
+| Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
+| Owner decision pending | Exact dependency compatibility verification (settled during ACC-002) |
 
 Update this section when meaningful progress occurs.
 
@@ -215,7 +215,7 @@ Objective: Establish a reproducible development environment and verified applica
 
 Priority: P0
 Dependencies: None
-Status: TODO
+Status: IN_PROGRESS
 
 Scope:
 
@@ -236,6 +236,15 @@ Acceptance:
 - No unresolved major compatibility conflict remains.
 
 Evidence: Actual command output and selected dependency versions.
+
+Verification progress (2026-12-22):
+
+- Java 25.0.3 LTS verified with JAVA_HOME configured.
+- Node.js 24.24.0 and npm 11.21.3 verified.
+- Git 2.47.0 verified.
+- Docker Engine 27.4.0 and Compose 2.31.0 verified; container execution confirmed with hello-world (B-001 resolved).
+- Maven Wrapper compatibility and backend/frontend dependency resolution are verified during ACC-002 when the project skeleton exists.
+- AI provider model availability remains pending credentials (B-003).
 
 ### ACC-002 — Repository and Backend Initialization
 
@@ -1414,7 +1423,7 @@ Update it together with the current execution pointer.
 
 | Task | Description | Priority | Status |
 |---|---|---|---|
-| ACC-001 | Environment verification | P0 | TODO |
+| ACC-001 | Environment verification | P0 | IN_PROGRESS |
 | ACC-002 | Backend initialization | P0 | TODO |
 | ACC-003 | Infrastructure and quality | P0 | TODO |
 | ACC-004 | Actor persistence | P0 | TODO |
@@ -1556,7 +1565,7 @@ No implementation tasks have been verified yet.
 
 | ID | Blocker or verification item | Affected task | Status |
 |---|---|---|---|
-| B-001 | Docker hello-world result not confirmed | ACC-001 | OPEN |
+| B-001 | Docker hello-world result not confirmed | ACC-001 | RESOLVED (hello-world executed successfully, 2026-12-22) |
 | B-002 | Exact dependency compatibility not verified | ACC-001 | OPEN |
 | B-003 | Live AI model and credentials not verified | ACC-030 | OPEN |
 | B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
