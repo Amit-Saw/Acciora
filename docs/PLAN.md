@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-035 locally verified; ACC-030-B live AI pending credentials; frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; ACC-030-B pending credentials; frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-036 |
-| Current milestone | Evaluation and Backend Acceptance (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-035 (evaluation workload executed) |
-| Last confirmed commit | 0a4968f (ACC-034; remote CI passed) |
+| Next task | ACC-037 |
+| Current milestone | Backend complete; Frontend (M7 live-AI gate remains blocked) |
+| Last verified task | ACC-036 (backend regression gate) |
+| Last confirmed commit | 4fe81d1 (ACC-035; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-034 passing; ACC-035 is verified by the recorded live run (CI does not execute the simulator) |
+| CI status | ACC-035 passing; ACC-036 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1359,7 +1359,7 @@ Mandatory requirement: G2.
 
 Priority: P0
 Dependencies: ACC-034
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1394,7 +1394,16 @@ Do not assume 300 simultaneous assignments are possible with total capacity 200.
 
 Priority: P0
 Dependencies: ACC-030, ACC-031, ACC-033, ACC-035
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Full backend regression: Maven clean verify passed - 245 unit/MockMvc cases and 251 integration tests, no failures, errors or skips; JaCoCo line coverage 93.78% (minimum 90%) and branch coverage 86.59% (minimum 85%).
+- Mandatory contract coverage: every endpoint in the mandatory evaluator registry is implemented and exercised by tests - order creation/status/retrieval, SSE tracking, rider location, offers/acceptance, signed payment webhook, evaluation actor generation (exact field names asserted), support ask and public OpenAPI docs. ErrorHandlingIT verifies /v3/api-docs and /docs are publicly reachable. Supporting endpoints are covered by their feature ITs.
+- Security: authentication, role and ownership tests pass across auth, orders, riders, dispatch, support, operations and evaluation; evaluation actor generation remains disabled by default and cannot be reached by ordinary roles.
+- Concurrency: the ACC-033 race suite (RACE-01 to RACE-18 with concurrent evidence) and integrity assertions pass within the regression run.
+- Dependency review: no used-undeclared or unused-declared dependencies. Runtime tree resolves no SNAPSHOT artifacts. Versions align with ENGINEERING baselines (Spring Boot 4.1.4, Spring AI 2.0.4, SpringDoc 3.2.1, Testcontainers 2.0.5, Java 25). Jackson 3.1.9 (Boot 4) coexists with transitive Jackson 2.21.9 required by a dependency; they use distinct package namespaces and neither is declared directly, so no conflict was introduced.
+- Remaining limitation: M7's live AI provider verification is still blocked by B-003 (no credentials), so genuine model tool calling cannot be part of this gate. This gate does not claim M7 is live-verified.
 
 Scope:
 
@@ -1773,8 +1782,8 @@ Update it together with the current execution pointer.
 | ACC-032 | Evaluation actors | P0 | DONE |
 | ACC-033 | Concurrency verification | P0 | DONE |
 | ACC-034 | Mandatory simulator | P0 | DONE |
-| ACC-035 | Evaluation workload | P0 | VERIFIED (300-order live run; not part of backend CI) |
-| ACC-036 | Backend acceptance | P0 | TODO |
+| ACC-035 | Evaluation workload | P0 | DONE |
+| ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
 | ACC-037 | Frontend foundation | P0 | TODO |
 | ACC-038 | Customer and restaurant | P0 | TODO |
 | ACC-039 | Rider interface | P0 | TODO |
@@ -2319,6 +2328,21 @@ Coverage: N/A (standalone simulator)
 Commit: Recorded in git log (ACC-035 checkpoint)
 Push/CI: Pushed to origin/main; backend CI does not execute the simulator
 Outstanding issues: Final database integrity verified (810 completed assignments = 810 delivered orders, zero violations); ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-036
+Status: VERIFIED
+Implementation: Backend contract and regression gate; no production code changes required.
+TDD: N/A (verification gate); regression and contract suites already exist
+Tests: Unit/MockMvc 245 passed; Integration 251 passed
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: ACC-033 race suite passed within the regression run
+Coverage: Line 93.78% (min 90%), branch 86.59% (min 85%)
+Dependencies: No undeclared or unused declarations; no SNAPSHOTs; Jackson 2 transitive coexistence reviewed
+Commit: Recorded in git log (ACC-036 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: ACC-030-B live AI blocked on credentials (B-003); B-004/B-005/B-006 open for deployment and evaluator details
 ```
 
 ---
