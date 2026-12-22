@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,15 +36,18 @@ public class TrackingSnapshotService {
 
 	private final Clock clock;
 
+	private final EtaCalculator etaCalculator;
+
 	public TrackingSnapshotService(OrderRepository orders, OrderAccessPolicy accessPolicy,
 			RiderAssignmentRepository assignments, RiderLocationStore locations,
-			RiderLocationProperties locationProperties, Clock clock) {
+			RiderLocationProperties locationProperties, Clock clock, EtaCalculator etaCalculator) {
 		this.orders = orders;
 		this.accessPolicy = accessPolicy;
 		this.assignments = assignments;
 		this.locations = locations;
 		this.locationProperties = locationProperties;
 		this.clock = clock;
+		this.etaCalculator = etaCalculator;
 	}
 
 	public TrackingSnapshot authorizedSnapshot(UUID orderId, Jwt jwt) {
@@ -65,12 +69,14 @@ public class TrackingSnapshotService {
 		RiderLocation location = (riderId == null) ? null : locations.find(riderId).orElse(null);
 		boolean online = location != null && Duration.between(location.updatedAt(), clock.instant())
 				.getSeconds() < locationProperties.offlineThresholdSeconds();
+		Instant now = clock.instant();
+		EtaEstimate eta = etaCalculator.calculate(order, location, now);
 
 		return new TrackingSnapshot(order.getId(), order.getStatus(), order.getPaymentStatus(), riderId,
 				(location == null) ? null
 						: new TrackingSnapshot.RiderPosition(location.latitude(), location.longitude(),
 								location.updatedAt(), online),
-				null, order.getVersion(), clock.instant());
+				eta.minutes(), eta.estimatedArrivalAt(), eta.availability().name(), order.getVersion(), now);
 	}
 
 	private ResourceNotFoundException notFound() {

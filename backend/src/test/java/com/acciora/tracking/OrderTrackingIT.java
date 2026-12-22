@@ -124,6 +124,8 @@ class OrderTrackingIT extends IntegrationTestSupport {
 			assertTrue(content.contains(order.getId().toString()), content);
 			assertTrue(content.contains("\"rider_id\":\"" + rider.getId() + "\""), content);
 			assertTrue(content.contains("\"online\":true"), content);
+			assertTrue(content.contains("\"eta_availability\":\"AVAILABLE\""), content);
+			assertTrue(content.contains("\"eta_minutes\":"), content);
 		}
 		assertEquals(4, registry.subscriberCount(order.getId()));
 	}
@@ -189,6 +191,7 @@ class OrderTrackingIT extends IntegrationTestSupport {
 
 		String content = result.getResponse().getContentAsString();
 		assertTrue(content.contains("\"rider_location\":null"), content);
+		assertTrue(content.contains("\"eta_availability\":\"UNAVAILABLE\""), content);
 	}
 
 	@Test

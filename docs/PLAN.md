@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-025 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-026 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-026 |
+| Next task | ACC-027 |
 | Current milestone | Real-Time Tracking |
-| Last verified task | ACC-025 |
-| Last confirmed commit | aa176c3 (ACC-024; remote CI passed) |
+| Last verified task | ACC-026 |
+| Last confirmed commit | 2020c6b (coverage buffer; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1056,7 +1056,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-016, ACC-023
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1072,6 +1072,14 @@ Acceptance:
 - Invalid or missing location produces controlled results.
 - Completed orders have no remaining delivery duration.
 - Estimates are not presented as guaranteed arrival times.
+
+Verification (2026-12-22):
+
+- EtaCalculator implements Haversine distance with configurable road factor, speed, preparation and pickup buffer; before pickup it uses max(pickup travel, remaining preparation) plus the delivery leg, after pickup only the delivery leg.
+- Delivered orders report zero remaining minutes; cancelled orders or missing rider location report UNAVAILABLE with null minutes; stale locations are flagged STALE without presenting them as fresh; results are never negative.
+- Estimated arrival timestamps derive from the estimate, and the method is labelled HAVERSINE_ESTIMATE (an estimate, not a guaranteed arrival).
+- Snapshots expose eta_minutes, estimated_arrival_at and eta_availability.
+- `EtaCalculatorTest`: 8 unit tests; tracking ITs verify AVAILABLE and UNAVAILABLE snapshots. Full verify: 223 unit/MockMvc cases and 198 integration tests passed; coverage gates passed.
 
 ### ACC-027 — Tracking Reliability and Ordering
 
@@ -1670,7 +1678,7 @@ Update it together with the current execution pointer.
 | ACC-023 | Assignment lifecycle | P0 | VERIFIED |
 | ACC-024 | Tracking events | P0 | VERIFIED |
 | ACC-025 | SSE tracking | P0 | VERIFIED |
-| ACC-026 | ETA calculation | P0 | TODO |
+| ACC-026 | ETA calculation | P0 | VERIFIED |
 | ACC-027 | Tracking reliability | P0 | TODO |
 | ACC-028 | Delay classification | P0 | TODO |
 | ACC-029 | AI tools | P0 | TODO |
@@ -2113,6 +2121,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-025 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: ETA fields remain null until ACC-026
+```
+
+```text
+Task: ACC-026
+Status: VERIFIED
+Implementation: Deterministic stage-aware ETA with Haversine distance, road approximation and availability metadata.
+TDD: RED confirmed (compilation of calculator tests failed against missing implementation); GREEN after implementation
+Tests: Unit 223 passed overall (8 EtaCalculatorTest); Integration 198 passed
+Integration: Tracking ITs verify ETA availability in snapshots
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-026 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Stable expected-delivery baseline for delay classification remains ACC-028
 ```
 
 ---

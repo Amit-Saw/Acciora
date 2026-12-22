@@ -13,6 +13,8 @@ public record TrackingSnapshot(
 		UUID riderId,
 		RiderPosition riderLocation,
 		Integer etaMinutes,
+		Instant estimatedArrivalAt,
+		String etaAvailability,
 		long orderVersion,
 		Instant timestamp) {
 
