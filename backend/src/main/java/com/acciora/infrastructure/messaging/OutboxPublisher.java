@@ -68,13 +68,13 @@ public class OutboxPublisher {
 	}
 
 	void deliver(OutboxEvent event) {
+		// Tracking is an ephemeral fan-out: every committed order event is published
+		// there, and dispatch events additionally travel through the durable stream.
+		redis.convertAndSend(properties.trackingChannel(), event.payload());
 		if (STREAM_EVENT_TYPES.contains(event.eventType())) {
 			redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(
 					Map.of("event_id", event.id().toString(), "event_type", event.eventType(),
 							"aggregate_id", event.aggregateId().toString(), "payload", event.payload())));
-		}
-		else {
-			redis.convertAndSend(properties.trackingChannel(), event.payload());
 		}
 	}
 

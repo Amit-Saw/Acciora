@@ -12,6 +12,7 @@ import com.acciora.rider.persistence.RiderRepository;
 import com.acciora.shared.error.BusinessConflictException;
 import com.acciora.shared.error.ForbiddenOperationException;
 import com.acciora.shared.error.ResourceNotFoundException;
+import com.acciora.infrastructure.messaging.TrackingEventPublisher;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,12 +33,15 @@ public class RiderService {
 
 	private final Clock clock;
 
+	private final TrackingEventPublisher trackingEvents;
+
 	public RiderService(RiderRepository riders, RiderLocationStore locations, RiderLocationProperties properties,
-			Clock clock) {
+			Clock clock, TrackingEventPublisher trackingEvents) {
 		this.riders = riders;
 		this.locations = locations;
 		this.properties = properties;
 		this.clock = clock;
+		this.trackingEvents = trackingEvents;
 	}
 
 	@Transactional(readOnly = true)
@@ -49,6 +53,8 @@ public class RiderService {
 			throw new BusinessConflictException("STALE_LOCATION",
 					"A newer location update is already stored for this rider.");
 		}
+		// Publish only after the authoritative location write succeeded.
+		locations.find(rider.getId()).ifPresent(trackingEvents::riderLocation);
 		// Dispatch is never triggered from this request; location writing stays bounded.
 		return new RiderLocationResponse(rider.getId(), request.lat(), request.lng(), true, clock.instant());
 	}

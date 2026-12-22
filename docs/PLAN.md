@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-023 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-024 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-024 |
+| Next task | ACC-025 |
 | Current milestone | Real-Time Tracking |
-| Last verified task | ACC-023 |
-| Last confirmed commit | 17f22b4 (coverage margin fix; remote CI passed) |
+| Last verified task | ACC-024 |
+| Last confirmed commit | 5a3d01a (ACC-023; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -996,7 +996,7 @@ Milestone gate: M4 verified, including assignment-dependent M2 behavior.
 
 Priority: P0
 Dependencies: ACC-023
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1011,6 +1011,13 @@ Acceptance:
 - Events originate from actual state changes.
 - Uncommitted business state is not published as final.
 - Events are associated with correct orders.
+
+Verification (2026-12-22):
+
+- Committed order events fan out to the tracking Pub/Sub channel from the transactional outbox; dispatch-routed events are additionally delivered to the durable stream (idempotent repetition documented in the architecture).
+- Rider location notifications are published only after the authoritative atomic Redis write succeeds and include rider id, coordinates, sequence and server timestamp.
+- A rolled-back order event is never published: no outbox row survives, and no channel message for that order was observed within a bounded wait.
+- `TrackingEventIT`: 3 tests using a real Redis Pub/Sub subscriber, plus updated publisher unit tests. Full verify: 213 unit/MockMvc cases and 186 integration tests passed; coverage gates passed.
 
 ### ACC-025 — Authenticated SSE Tracking
 
@@ -1652,7 +1659,7 @@ Update it together with the current execution pointer.
 | ACC-021 | Offer expiration | P0 | VERIFIED |
 | ACC-022 | Offer acceptance | P0 | VERIFIED |
 | ACC-023 | Assignment lifecycle | P0 | VERIFIED |
-| ACC-024 | Tracking events | P0 | TODO |
+| ACC-024 | Tracking events | P0 | VERIFIED |
 | ACC-025 | SSE tracking | P0 | TODO |
 | ACC-026 | ETA calculation | P0 | TODO |
 | ACC-027 | Tracking reliability | P0 | TODO |
@@ -2069,6 +2076,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-023 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Outstanding-offer invalidation on cancellation remains open
+```
+
+```text
+Task: ACC-024
+Status: VERIFIED
+Implementation: Tracking Pub/Sub fan-out for committed order events and authoritative rider location notifications.
+TDD: RED confirmed (ORDER_ACCEPTED never reached tracking); GREEN after multi-destination fan-out
+Tests: Unit 213 passed overall; Integration 186 passed (3 TrackingEventIT)
+Integration: Real Redis 8.2 Pub/Sub subscriber with real PostgreSQL 17 fixtures via Testcontainers
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-024 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---

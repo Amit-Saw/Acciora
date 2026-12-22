@@ -55,7 +55,7 @@ class OutboxPublisherTest {
 
 		assertPublished(published);
 		verify(stream).add(any());
-		verify(redis, never()).convertAndSend(anyString(), anyString());
+		verify(redis).convertAndSend("channel:tracking", "{}");
 	}
 
 	@Test
