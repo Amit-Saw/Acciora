@@ -29,14 +29,16 @@ public class OrderLifecycleService {
 	private final OutboxEventWriter outbox;
 	private final JdbcTemplate jdbc;
 	private final Clock clock;
+	private final RiderAssignmentPort riderAssignmentPort;
 
 	public OrderLifecycleService(OrderRepository orders, OrderStatusHistoryRepository history,
-			OutboxEventWriter outbox, JdbcTemplate jdbc, Clock clock) {
+			OutboxEventWriter outbox, JdbcTemplate jdbc, Clock clock, RiderAssignmentPort riderAssignmentPort) {
 		this.orders = orders;
 		this.history = history;
 		this.outbox = outbox;
 		this.jdbc = jdbc;
 		this.clock = clock;
+		this.riderAssignmentPort = riderAssignmentPort;
 	}
 
 	@Transactional
@@ -66,6 +68,12 @@ public class OrderLifecycleService {
 		Instant now = clock.instant();
 		order.transitionTo(request.status(), role, now, request.reason());
 		orders.flush();
+		if (order.getStatus() == OrderStatus.DELIVERED) {
+			riderAssignmentPort.terminateOnCompletion(orderId);
+		}
+		else if (order.getStatus() == OrderStatus.CANCELLED) {
+			riderAssignmentPort.terminateOnCancellation(orderId);
+		}
 		history.save(new OrderStatusHistory(order, previous, order.getStatus(), userId, request.reason(), now));
 		outbox.orderStatusChanged(orderId, order.getVersion(), order.getStatus().name(), now);
 		return OrderResponse.from(order);
@@ -76,8 +84,7 @@ public class OrderLifecycleService {
 			case CUSTOMER -> order.getCustomer().getUser().getId().equals(userId);
 			case RESTAURANT -> order.getRestaurant().getUser().getId().equals(userId);
 			case ADMIN -> true;
-			// No rider can establish ownership until authoritative assignment support exists.
-			case RIDER -> false;
+			case RIDER -> riderAssignmentPort.isAssignedRider(order.getId(), userId);
 		};
 		if (!associated) {
 			throw notFound();

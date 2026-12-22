@@ -82,6 +82,15 @@ public class RiderAssignment {
 		return status;
 	}
 
+	public void terminate(AssignmentStatus terminalStatus, String reason, Instant at) {
+		if (status != AssignmentStatus.ACTIVE) {
+			throw new IllegalStateException("Only active assignments can be terminated");
+		}
+		this.status = terminalStatus;
+		this.terminationReason = reason;
+		this.endedAt = at;
+	}
+
 	public Instant getAssignedAt() {
 		return assignedAt;
 	}

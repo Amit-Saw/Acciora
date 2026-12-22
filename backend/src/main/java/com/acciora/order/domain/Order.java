@@ -164,6 +164,8 @@ public class Order {
 		switch (target) {
 			case ACCEPTED -> acceptedAt = occurredAt;
 			case READY -> readyAt = occurredAt;
+			case PICKED_UP -> pickedUpAt = occurredAt;
+			case DELIVERED -> deliveredAt = occurredAt;
 			case CANCELLED -> {
 				cancelledAt = occurredAt;
 				cancellationReason = reason;

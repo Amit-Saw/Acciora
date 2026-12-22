@@ -124,6 +124,13 @@ public class Rider {
 		this.activeAssignments++;
 	}
 
+	public void releaseCapacity() {
+		if (activeAssignments <= 0) {
+			throw new IllegalStateException("Rider capacity cannot be released below zero");
+		}
+		this.activeAssignments--;
+	}
+
 	public boolean isEnabled() {
 		return enabled;
 	}

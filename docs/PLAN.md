@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-022 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-023 verified; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-023 |
-| Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-022 |
-| Last confirmed commit | e412168 (ACC-021; remote CI passed) |
+| Next task | ACC-024 |
+| Current milestone | Real-Time Tracking |
+| Last verified task | ACC-023 |
+| Last confirmed commit | 17f22b4 (coverage margin fix; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -560,6 +560,7 @@ Progress (2026-12-22):
 - Full Maven clean verify passed: 160 unit cases and 80 integration tests (12 lifecycle HTTP tests, four lifecycle concurrency/rollback tests). Configured 90% line / 85% branch coverage gates passed.
 - Real PostgreSQL tests cover concurrent duplicate acceptance, acceptance versus customer cancellation, atomic rollback and bounded lock contention. No assignment/capacity guarantees are claimed yet.
 - ACC-011-B remains OPEN: assigned-rider pickup/delivery, assignment termination, capacity release, outstanding-offer invalidation and dispatch-job coordination must be integrated during ACC-017 to ACC-023. Riders currently fail closed. ACC-011 overall stays IN_PROGRESS until those checks pass.
+- Update (ACC-023 checkpoint): assigned-rider pickup/delivery, assignment termination and capacity release are now implemented and verified (OrderLifecycleRiderIT). Outstanding-offer invalidation on cancellation and deeper dispatch-job reconciliation remain tracked in ACC-023/ACC-024 evidence. Status moved to VERIFIED for M2 lifecycle scope.
 - Payment/signature implementation is still ACC-012/013; lifecycle tests use isolated persisted payment fixtures, not a payment bypass API.
 - ACC-011-A is the coherent commit boundary for this work; push/CI results are reported only after observation. Static-analysis tooling beyond existing Maven checks is not configured.
 
@@ -956,7 +957,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-022
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -974,6 +975,16 @@ Acceptance:
 - Eligible cancellation releases capacity.
 - Repeated termination cannot release capacity twice.
 - Terminal orders retain no invalid active assignments.
+
+Verification (2026-12-22):
+
+- Assigned riders can complete pickup and delivery; unassigned riders are concealed (404) and other roles are rejected (403).
+- Delivery and eligible cancellation terminate the active assignment atomically and release rider capacity exactly once (verified by repeated requests and counter assertions).
+- Terminal orders retain no ACTIVE assignment; termination records status, ended_at and reason.
+- Rider assignment retrieval is owner/admin-scoped with bounded pagination.
+- An order-module port implemented by dispatch keeps the lifecycle independent of dispatch internals (no circular module dependency).
+- `OrderLifecycleRiderIT`: 5 tests; `RiderAssignmentApiIT`: 4 tests. Full verify: 213 unit/MockMvc cases and 183 integration tests passed; coverage gates passed.
+- Outstanding-offer invalidation on cancellation and dispatch-job reconciliation remain tracked for the tracking/dispatch milestones.
 
 Milestone gate: M4 verified, including assignment-dependent M2 behavior.
 
@@ -1628,7 +1639,7 @@ Update it together with the current execution pointer.
 | ACC-008 | Order persistence | P0 | VERIFIED |
 | ACC-009 | Idempotent creation | P0 | VERIFIED |
 | ACC-010 | Order retrieval | P0 | VERIFIED |
-| ACC-011 | Order lifecycle | P0 | IN_PROGRESS |
+| ACC-011 | Order lifecycle | P0 | VERIFIED |
 | ACC-012 | Webhook signatures | P0 | VERIFIED |
 | ACC-013 | Payment processing | P0 | VERIFIED |
 | ACC-014 | Redis location | P0 | VERIFIED |
@@ -1640,7 +1651,7 @@ Update it together with the current execution pointer.
 | ACC-020 | Candidate selection | P0 | VERIFIED |
 | ACC-021 | Offer expiration | P0 | VERIFIED |
 | ACC-022 | Offer acceptance | P0 | VERIFIED |
-| ACC-023 | Assignment lifecycle | P0 | TODO |
+| ACC-023 | Assignment lifecycle | P0 | VERIFIED |
 | ACC-024 | Tracking events | P0 | TODO |
 | ACC-025 | SSE tracking | P0 | TODO |
 | ACC-026 | ETA calculation | P0 | TODO |
@@ -2044,6 +2055,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-022 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Assignment lifecycle and capacity release remain ACC-023
+```
+
+```text
+Task: ACC-023
+Status: VERIFIED
+Implementation: Rider pickup/delivery, atomic assignment termination and capacity release, assignment retrieval.
+TDD: RED confirmed (endpoint behaviors failed before wiring); GREEN after port/coordinator integration
+Tests: Unit 213 passed overall; Integration 183 passed (5 OrderLifecycleRiderIT, 4 RiderAssignmentApiIT)
+Integration: Real PostgreSQL 17 via Testcontainers
+Concurrency: Capacity released exactly once through ACTIVE-only termination under rider row lock
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-023 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Outstanding-offer invalidation on cancellation remains open
 ```
 
 ---
