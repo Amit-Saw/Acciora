@@ -39,8 +39,8 @@ Do not treat this document as a replacement for detailed specifications.
 | Development methodology | Requirement-level TDD |
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
-| Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-029 and ACC-030-A verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
+| Current phase | AI support and administrative operations |
+| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 locally verified; ACC-030-B live AI pending credentials; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,14 +110,13 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-031 |
-| Current milestone | AI Support and Operations |
-| Last verified task | ACC-030-A (live AI verification blocked) |
-| Last confirmed commit | 5600a7c (test isolation fix; remote CI passed) |
+| Next task | ACC-032 |
+| Current milestone | AI Support and Operations (M7 live-AI gate remains blocked) |
+| Last verified task | ACC-031 (local verification complete) |
+| Last confirmed commit | 9aa9712 (ACC-030-A; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | Passing (backend workflow) |
+| CI status | ACC-030-A passing; ACC-031 awaiting commit/push and CI |
 | Deployment status | Not deployed |
-| Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
 | Owner decision pending | None for foundation |
 
 Update this section when meaningful progress occurs.
@@ -1213,13 +1212,21 @@ Acceptance:
 - Provider failures are explicitly identified.
 - Genuine live tool calling is demonstrated.
 
-Verification status (2026-12-22): first, second (fallback facts), third (identity only from context) and fourth criteria verified with deterministic substitutes. The real-provider and genuine-live-tool-calling criteria are BLOCKED on B-003 and must be demonstrated once credentials are supplied; the milestone gate is not yet verified.
+Verification status (2026-12-22): fallback facts, server-derived identity and provider-failure handling have deterministic test evidence. This does not establish successful model tool execution or comprehensive model-path prompt-injection resistance. Real-provider tool calling and live verification remain BLOCKED on B-003; the milestone gate is not yet verified.
 
 ### ACC-031 — Administrative Operations APIs
 
 Priority: P0
 Dependencies: ACC-028, ACC-029
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Added ADMIN-only GET /api/admin/overview, /api/admin/orders and /api/admin/delays. Orders reuse OrderQueryService and the existing collection schema; filters support status, payment_status, creation-time range and bounded pagination.
+- Overview aggregates PostgreSQL state; pending_jobs includes PENDING and WAITING_FOR_RIDER. Online riders use the existing Redis location freshness threshold; available riders additionally require availability, enabled rider/account and spare capacity. Durable reads use a read-only repeatable-read transaction; Redis observations are not an atomic snapshot with PostgreSQL.
+- Delays reuse DelayClassificationService, scan active candidates in stable batches of 100, filter by primary reason before pagination, and return exact totals without retaining all result DTOs. Time filters refer to order creation. Delay duration is whole minutes beyond the classifier threshold (dispatch threshold for NO_RIDER_AVAILABLE); RIDER_OFFLINE is null because current evidence lacks a last-seen timestamp. No duration is invented.
+- TDD: 5 API tests failed on missing routes after correcting fixture timestamp binding; 2 duration tests failed expected-value assertions before implementation. GREEN and refactor verified with full Maven clean verify: 245 unit/MockMvc cases, 227 integration tests, no failures/errors/skips, JaCoCo gates passed. OperationsApiIT includes 9 scenarios, including actual database metrics, dispatch/assignment changes, role denial, rider eligibility, invalid filters and a delay beyond the first 100 candidates.
+- No schema or infrastructure changes. Classification scans still perform per-order evidence queries; workload performance is not yet measured. ACC-030-B/B-003 and previously recorded cancellation/dispatch reconciliation gaps remain open; ACC-031 does not verify the overall M7 gate.
 
 Scope:
 
@@ -1723,7 +1730,7 @@ Update it together with the current execution pointer.
 | ACC-028 | Delay classification | P0 | VERIFIED |
 | ACC-029 | AI tools | P0 | VERIFIED |
 | ACC-030 | Spring AI integration | P0 | IN_PROGRESS (integration verified; live AI blocked on B-003) |
-| ACC-031 | Operations APIs | P0 | TODO |
+| ACC-031 | Operations APIs | P0 | VERIFIED (local; remote CI pending) |
 | ACC-032 | Evaluation actors | P0 | TODO |
 | ACC-033 | Concurrency verification | P0 | TODO |
 | ACC-034 | Mandatory simulator | P0 | TODO |
