@@ -35,6 +35,9 @@ function printSummary(report, reportPath) {
 		+ `picked_up=${orders.picked_up} delivered=${orders.delivered}`);
 	console.log(`Offers observed=${report.offers.observed} accepted=${report.offers.accepted} `
 		+ `rejected=${report.offers.rejected} ignored=${report.offers.ignored}`);
+	console.log(`Workload: submission_window=${report.workload.submission_window_seconds}s `
+		+ `peak_backlog=${report.workload.peak_backlog} final_backlog=${report.workload.final_backlog} `
+		+ `peak_active=${report.workload.peak_active_assignments}/${report.workload.total_rider_capacity}`);
 	console.log(`Integrity: ${JSON.stringify(report.integrity)}`);
 	console.log(`HTTP failures: ${report.failures.length === 0 ? "none" : JSON.stringify(report.failures)}`);
 	for (const [operation, latency] of Object.entries(report.latency_ms)) {

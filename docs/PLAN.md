@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-034 locally verified; ACC-030-B live AI pending credentials; frontend and deployment pending |
+| Implementation status | ACC-001 to ACC-029, ACC-030-A and ACC-031 to ACC-035 locally verified; ACC-030-B live AI pending credentials; frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-035 |
+| Next task | ACC-036 |
 | Current milestone | Evaluation and Backend Acceptance (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-034 (local verification complete) |
-| Last confirmed commit | d908c94 (ACC-033; remote CI passed) |
+| Last verified task | ACC-035 (evaluation workload executed) |
+| Last confirmed commit | 0a4968f (ACC-034; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-033 passing; ACC-034 is a standalone Node simulator not executed by backend CI |
+| CI status | ACC-034 passing; ACC-035 is verified by the recorded live run (CI does not execute the simulator) |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1324,7 +1324,7 @@ Mandatory requirement: G1.
 
 Priority: P0
 Dependencies: ACC-027, ACC-032, ACC-033
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1359,7 +1359,16 @@ Mandatory requirement: G2.
 
 Priority: P0
 Dependencies: ACC-034
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Executed the evaluation scenario through the simulator against the local backend: 100 riders, 10 restaurants, 100 customers, 300 orders at 2.5 orders/s. Measured submission window: 119.6 seconds (the required two-minute window).
+- Result: 300 created, paid, accepted, ready, assigned, picked up and delivered; 0 HTTP failures; integrity counters all zero (0 double assignments, 0 capacity violations, 0 counter inconsistencies, 0 terminal-assignment violations).
+- Capacity and backlog were measured rather than assumed: peak active assignments 5 of 200 total rider capacity, peak assignment backlog 45 orders, final backlog 0. Capacity was recycled across 300 deliveries while never exceeding the 200-assignment ceiling.
+- Latency percentiles (ms, p50/p95/p99): createOrder 12.7/18.2/28.1, paymentWebhook 13.2/18.7/26.4, acceptOffer 19.9/28.9/39.5, pickupOrder 12.6/16.5/33.6, deliverOrder 16.5/21.7/30.0, listOffers 9.3/23.2/37.6, heartbeat 25.7/37.6/49.1.
+- Independent database integrity queries after the runs: no multiple active assignments, no capacity violations, no rider counter mismatches, no terminal orders with active assignments, and no order with multiple assignments; 810 completed assignments equal 810 delivered orders across all simulator runs.
+- Added measured workload fields (submission window, peak/final backlog, peak active assignments, total capacity) to the simulator report; the earlier mandatory run was already recorded. Backend CI does not execute the simulator.
 
 Scope:
 
@@ -1763,8 +1772,8 @@ Update it together with the current execution pointer.
 | ACC-031 | Operations APIs | P0 | DONE |
 | ACC-032 | Evaluation actors | P0 | DONE |
 | ACC-033 | Concurrency verification | P0 | DONE |
-| ACC-034 | Mandatory simulator | P0 | VERIFIED (local mandatory run; not part of backend CI) |
-| ACC-035 | Evaluation workload | P0 | TODO |
+| ACC-034 | Mandatory simulator | P0 | DONE |
+| ACC-035 | Evaluation workload | P0 | VERIFIED (300-order live run; not part of backend CI) |
 | ACC-036 | Backend acceptance | P0 | TODO |
 | ACC-037 | Frontend foundation | P0 | TODO |
 | ACC-038 | Customer and restaurant | P0 | TODO |
@@ -2293,9 +2302,23 @@ Tests: Simulator unit 9 passed; mandatory live run 200/200 orders delivered
 Integration: Real local backend over HTTP with PostgreSQL 17 and Redis 8.2
 Concurrency: 100 rider pollers, concurrent acceptances, bounded request concurrency
 Coverage: N/A (standalone simulator; backend JaCoCo unaffected)
-Commit: Recorded in git log (ACC-034 checkpoint)
-Push/CI: Pushed to origin/main; backend CI does not execute the simulator
+Commit: 0a4968f
+Push/CI: Pushed to origin/main; backend CI run 51078708563 succeeded (CI does not execute the simulator)
 Outstanding issues: ACC-035 evaluation workload pending; ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-035
+Status: VERIFIED
+Implementation: Evaluation workload (300 orders, 100 riders, 2.5 orders/s) with measured submission window, backlog and capacity peaks.
+TDD: Workload metrics added after the first passing run to replace assumed values with measurements; simulator unit tests re-verified
+Tests: Simulator unit 9 passed; evaluation live run 300/300 orders delivered, 0 HTTP failures
+Integration: Real local backend over HTTP with PostgreSQL 17 and Redis 8.2
+Concurrency: 100 rider pollers; peak active assignments 5 of 200 capacity; capacity recycled for 300 deliveries
+Coverage: N/A (standalone simulator)
+Commit: Recorded in git log (ACC-035 checkpoint)
+Push/CI: Pushed to origin/main; backend CI does not execute the simulator
+Outstanding issues: Final database integrity verified (810 completed assignments = 810 delivered orders, zero violations); ACC-030-B/B-003 open
 ```
 
 ---

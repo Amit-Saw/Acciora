@@ -36,6 +36,11 @@ export class Simulation {
 		this.terminalAssignmentViolations = 0;
 		this.producedOrders = 0;
 		this.failedSubmissions = 0;
+		this.createdCount = 0;
+		this.assignedCount = 0;
+		this.peakBacklog = 0;
+		this.peakActiveAssignments = 0;
+		this.submissionWindowSeconds = 0;
 		this.stopped = false;
 		this.inflight = new Set();
 		this.handledOffers = new Set();
@@ -76,12 +81,18 @@ export class Simulation {
 	async produceOrders() {
 		const intervalMs = 1000 / this.config.arrivalRate;
 		const started = Date.now();
+		let firstLaunch = null;
+		let lastLaunch = null;
 		for (let index = 0; index < this.config.orders; index++) {
 			const due = started + index * intervalMs;
 			await sleep(Math.max(0, due - Date.now()));
+			firstLaunch ??= Date.now();
+			lastLaunch = Date.now();
 			this.producedOrders++;
 			this.track(this.submitLimiter(() => this.submitOrder(index)));
 		}
+		this.submissionWindowSeconds = firstLaunch === null ? 0
+			: Math.round((lastLaunch - firstLaunch) / 100) / 10;
 	}
 
 	async submitOrder(index) {
@@ -121,6 +132,8 @@ export class Simulation {
 				lastError: null
 			};
 			this.orders.set(order.id, order);
+			this.createdCount++;
+			this.peakBacklog = Math.max(this.peakBacklog, this.createdCount - this.assignedCount);
 
 			const payment = signedPayment({
 				eventId: `${this.runId}-payment-${index}`,
@@ -223,6 +236,8 @@ export class Simulation {
 					});
 				this.offers.accepted++;
 				rider.active++;
+				this.peakActiveAssignments = Math.max(this.peakActiveAssignments,
+					[...this.riders.values()].reduce((total, each) => total + each.active, 0));
 				rider.maxObservedActive = Math.max(rider.maxObservedActive, rider.active);
 				if (accepted.body.active_assignments > accepted.body.capacity) {
 					this.capacityViolations++;
@@ -230,6 +245,7 @@ export class Simulation {
 				const order = this.orders.get(offer.order_id);
 				if (order) {
 					order.assigned = true;
+					this.assignedCount++;
 					order.assignmentIds.add(accepted.body.assignment_id);
 					if (this.config.completeDeliveries) {
 						this.track(this.deliverOrder(order, rider));
@@ -396,6 +412,14 @@ export class Simulation {
 				not_created: submitted - count(order => order.created)
 			},
 			offers: this.offers,
+			workload: {
+				submission_window_seconds: this.submissionWindowSeconds,
+				peak_backlog: this.peakBacklog,
+				final_backlog: this.createdCount - this.assignedCount,
+				peak_active_assignments: this.peakActiveAssignments,
+				total_rider_capacity: [...this.riders.values()]
+					.reduce((total, rider) => total + rider.capacity, 0)
+			},
 			rejected_acceptances_by_rider: [...this.riders.values()]
 				.reduce((total, rider) => total + rider.rejectedOffers, 0),
 			ignoring_riders: [...this.riders.values()].filter(rider => rider.ignoring).length,
