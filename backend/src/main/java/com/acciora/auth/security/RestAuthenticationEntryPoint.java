@@ -13,7 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Locale;
-import java.util.UUID;
 
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
@@ -46,8 +45,8 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
 		response.setStatus(HttpStatus.UNAUTHORIZED.value());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-		objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(HttpStatus.UNAUTHORIZED.value(), code,
-				message, request.getRequestURI(), UUID.randomUUID().toString()));
+		objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(request,
+				HttpStatus.UNAUTHORIZED.value(), code, message));
 	}
 
 	private boolean isExpired(Throwable throwable) {

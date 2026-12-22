@@ -23,6 +23,10 @@ acciora:
     issuer: ${JWT_ISSUER:acciora}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:1800}
 
+springdoc:
+  swagger-ui:
+    path: /docs
+
 management:
   endpoints:
     web:

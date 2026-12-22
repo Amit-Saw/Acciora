@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-006 verified; feature work in progress |
+| Implementation status | ACC-001 to ACC-007 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-007 |
-| Current milestone | Authentication and Actors |
-| Last verified task | ACC-006 |
-| Last confirmed commit | e65a49a (ACC-005 checkpoint) |
+| Next task | ACC-008 |
+| Current milestone | Orders and Lifecycle |
+| Last verified task | ACC-007 |
+| Last confirmed commit | c24eb57 (ACC-006 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -421,7 +421,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-006
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -438,6 +438,14 @@ Acceptance:
 - Business conflicts are distinguishable.
 - Internal stack traces are not exposed.
 - Authentication errors follow the API contract.
+
+Verification (2026-12-22):
+
+- Centralized `@RestControllerAdvice` returns the API contract error shape (timestamp, status, code, message, path, request_id, details) for validation, malformed body, business conflicts, authentication, authorization, not-found and unexpected failures.
+- X-Request-ID correlation: valid client identifiers are echoed, otherwise generated; included in MDC, response header and error body.
+- Spring Security failures share the same error contract for 401 and 403.
+- OpenAPI documentation exposed at /docs (Swagger UI) and /v3/api-docs with bearer JWT scheme; public access configured.
+- `ErrorHandlingIT`: 7 integration tests pass; 500 responses expose no internal exception details.
 
 Milestone gate: M1 verified.
 
@@ -1474,7 +1482,7 @@ Update it together with the current execution pointer.
 | ACC-004 | Actor persistence | P0 | VERIFIED |
 | ACC-005 | Registration and login | P0 | VERIFIED |
 | ACC-006 | Authorization | P0 | VERIFIED |
-| ACC-007 | Validation and errors | P0 | TODO |
+| ACC-007 | Validation and errors | P0 | VERIFIED |
 | ACC-008 | Order persistence | P0 | TODO |
 | ACC-009 | Idempotent creation | P0 | TODO |
 | ACC-010 | Order retrieval | P0 | TODO |
@@ -1684,6 +1692,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-006 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: TOKEN_EXPIRED detection relies on decoder error message text; revisit with structured error work in ACC-007
+```
+
+```text
+Task: ACC-007
+Status: VERIFIED
+Implementation: Global exception handler, request correlation filter, unified error contract and OpenAPI configuration.
+TDD: RED confirmed (6 failures, 1 error in ErrorHandlingIT); GREEN after implementation
+Tests: Unit 10 passed; Integration 31 passed (7 in ErrorHandlingIT)
+Integration: Real PostgreSQL 17 via Testcontainers; MockMvc through full stack
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-007 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---

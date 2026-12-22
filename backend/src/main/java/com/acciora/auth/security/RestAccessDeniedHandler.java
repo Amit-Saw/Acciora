@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.util.UUID;
 
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
@@ -27,10 +26,8 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
 			AccessDeniedException accessDeniedException) throws IOException {
 		response.setStatus(HttpStatus.FORBIDDEN.value());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-		objectMapper.writeValue(response.getOutputStream(),
-				ErrorResponse.of(HttpStatus.FORBIDDEN.value(), "ACCESS_DENIED",
-						"You do not have permission to perform this operation.", request.getRequestURI(),
-						UUID.randomUUID().toString()));
+		objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(request, HttpStatus.FORBIDDEN.value(),
+				"ACCESS_DENIED", "You do not have permission to perform this operation."));
 	}
 
 }

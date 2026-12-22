@@ -15,4 +15,9 @@ public class TestProtectedController {
 		return "ok";
 	}
 
+	@GetMapping("/boom")
+	public String boom() {
+		throw new IllegalStateException("boom");
+	}
+
 }
