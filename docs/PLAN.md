@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 verified; ACC-011/012 core checkpoints verified with cross-module integration open |
+| Implementation status | ACC-001 to ACC-010 verified; ACC-011, ACC-012 and ACC-013 verified for their independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-013 (wire verified signatures into the durable webhook workflow) |
-| Current milestone | Payment Verification |
-| Last verified task | ACC-012-A |
-| Last confirmed commit | 5f67d16 (ACC-011-A; remote CI passed) |
+| Next task | ACC-014 |
+| Current milestone | Rider Location and Availability |
+| Last verified task | ACC-013 |
+| Last confirmed commit | 58b3016 (ACC-012-A; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -605,6 +605,7 @@ Progress (2026-12-22):
 - Full Maven clean verify: 201 unit/MockMvc cases and 80 real-infrastructure integration tests passed; configured coverage gates passed. No actual payment processing or end-to-end webhook acceptance is claimed.
 - ACC-012-B remains OPEN until ACC-013 installs the production /api/payments/webhook route with duplicate HTTP-header rejection, verification before JSON parsing, durable event deduplication and atomic payment effects. ACC-012 overall remains IN_PROGRESS.
 - ACC-012-A is the coherent commit boundary; remote CI is reported only after observation.
+- Update: ACC-012-B was completed with the ACC-013 webhook integration checkpoint below (production route, duplicate HTTP-header rejection via raw header values, verification before parsing). ACC-012 is now VERIFIED.
 
 Scope:
 
@@ -627,7 +628,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-012
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -646,6 +647,17 @@ Acceptance:
 - Incorrect amounts are rejected.
 - Unpaid orders cannot be accepted.
 - Payment does not automatically accept the order.
+
+Verification (2026-12-22):
+
+- Production POST /api/payments/webhook verifies raw bytes before JSON parsing; malformed bodies without valid signatures return 401.
+- External events are deduplicated by a conflict-safe PostgreSQL claim; equivalent business content (formatting and decimal scale) replays as duplicate, conflicting content returns 409 PAYMENT_EVENT_CONFLICT.
+- Exact amount (BigDecimal) and optional currency are validated against the order; mismatches return 409 PAYMENT_AMOUNT_MISMATCH without effects.
+- Successful payment atomically persists the payment record, updates only payment_status, and writes a PAYMENT_CONFIRMED outbox event; order fulfillment is unchanged, so unpaid acceptance remains rejected.
+- Late payment after cancellation follows approved D-012: payment recorded, order stays CANCELLED, no dispatch.
+- Concurrent duplicate deliveries were verified with real concurrent transactions: exactly one payment, one event and one processing effect.
+- `PaymentWebhookIT`: 11 tests; `PaymentWebhookConcurrencyIT`: 1 test. Full verify: 201 unit/MockMvc cases and 92 integration tests passed; coverage gates passed.
+- Milestone D gate (M6) verified. Real payment gateways and refunds remain out of scope.
 
 Milestone gate: M6 verified.
 
@@ -1534,8 +1546,8 @@ Update it together with the current execution pointer.
 | ACC-009 | Idempotent creation | P0 | VERIFIED |
 | ACC-010 | Order retrieval | P0 | VERIFIED |
 | ACC-011 | Order lifecycle | P0 | IN_PROGRESS |
-| ACC-012 | Webhook signatures | P0 | IN_PROGRESS |
-| ACC-013 | Payment processing | P0 | TODO |
+| ACC-012 | Webhook signatures | P0 | VERIFIED |
+| ACC-013 | Payment processing | P0 | VERIFIED |
 | ACC-014 | Redis location | P0 | TODO |
 | ACC-015 | Rider APIs | P0 | TODO |
 | ACC-016 | Offline detection | P0 | TODO |
@@ -1797,6 +1809,34 @@ Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Rider order visibility awaits assignment support in dispatch milestones
 ```
 
+```text
+Task: ACC-012 (completed with ACC-013 checkpoint)
+Status: VERIFIED
+Implementation: Raw-byte HMAC-SHA256 webhook verification with strict header and timestamp validation.
+TDD: RED confirmed (13 of 36 verifier cases failed); GREEN after JCA implementation
+Tests: 36 verifier cases; 4 standalone MockMvc cases; 1 configuration validation test
+Integration: Production webhook route integrated and exercised in PaymentWebhookIT
+Concurrency: N/A for signature verification
+Coverage: JaCoCo check passed
+Commit: 58b3016 (verifier checkpoint); integration in ACC-013 checkpoint
+Push/CI: 58b3016 pushed; CI passed
+Outstanding issues: None
+```
+
+```text
+Task: ACC-013
+Status: VERIFIED
+Implementation: Durable webhook processing with event deduplication, amount validation, atomic payment effects and late-payment policy.
+TDD: RED confirmed (11 of 11 webhook tests failed before the route existed); GREEN with corrections to two incorrect test expectations
+Tests: Integration 92 passed (11 PaymentWebhookIT, 1 PaymentWebhookConcurrencyIT); Unit 201 passed overall
+Integration: Real PostgreSQL 17 via Testcontainers with real concurrent transactions
+Concurrency: Concurrent duplicate delivery produced one payment, one event and one business effect
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-013 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None for M6 scope; real payment gateways and refunds remain out of scope
+```
+
 ---
 
 ## 23. Blocker Register
@@ -1839,6 +1879,7 @@ Record only significant decisions not already documented in an authoritative spe
 | D-009 | Exact dependency versions | Verified for foundation stack (Spring Boot 4.1.4, Testcontainers 2.0.5, JaCoCo 0.8.16); remaining versions provisional |
 | D-010 | Performance latency targets | Provisional |
 | D-011 | Lifecycle defaults presented to owner: cancellation restrictions, paid ACCEPTED dispatch trigger and authorized idempotent status retries | Approved by owner via "proceed"; see ACC-011 progress |
+| D-012 | Late payment after cancellation: record the verified payment and set payment_status only, keep the order CANCELLED, create no dispatch, claim no refund | Approved by owner 2026-12-22 |
 
 Do not interpret a provisional decision as a verified implementation result.
 

@@ -175,6 +175,15 @@ public class Order {
 		updatedAt = occurredAt;
 	}
 
+	/**
+	 * Records verified external payment. It never changes fulfillment status, so a
+	 * cancelled order stays cancelled while the payment remains observable.
+	 */
+	public void confirmPayment(Instant occurredAt) {
+		this.paymentStatus = PaymentStatus.PAID;
+		this.updatedAt = occurredAt;
+	}
+
 	@PreUpdate
 	void onUpdate() {
 		this.updatedAt = Instant.now();

@@ -47,6 +47,12 @@ public class GlobalExceptionHandler {
 		return build(request, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request validation failed.", details);
 	}
 
+	@ExceptionHandler(MalformedRequestException.class)
+	ResponseEntity<ErrorResponse> handleMalformedRequest(MalformedRequestException exception,
+			HttpServletRequest request) {
+		return build(request, HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", exception.getMessage());
+	}
+
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception,
 			HttpServletRequest request) {

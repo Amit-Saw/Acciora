@@ -14,19 +14,18 @@ import com.acciora.order.persistence.OrderStatusHistoryRepository;
 import com.acciora.restaurant.domain.Restaurant;
 import com.acciora.restaurant.persistence.RestaurantRepository;
 import com.acciora.shared.error.BusinessConflictException;
+import com.acciora.shared.error.ErrorResponse;
 import com.acciora.shared.error.InvalidRequestException;
 import com.acciora.shared.error.ResourceNotFoundException;
+import com.acciora.shared.hashing.Hashing;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -111,14 +110,12 @@ public class OrderService {
 	private String validateIdempotencyKey(String idempotencyKey) {
 		if (idempotencyKey == null || idempotencyKey.isBlank()) {
 			throw new InvalidRequestException("The Idempotency-Key header is required.",
-					java.util.List.of(new com.acciora.shared.error.ErrorResponse.Detail("Idempotency-Key",
-							"Header must not be missing or blank.")));
+					List.of(new ErrorResponse.Detail("Idempotency-Key", "Header must not be missing or blank.")));
 		}
 		String trimmed = idempotencyKey.trim();
 		if (trimmed.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
 			throw new InvalidRequestException("The Idempotency-Key header is too long.",
-					java.util.List.of(new com.acciora.shared.error.ErrorResponse.Detail("Idempotency-Key",
-							"Header must be at most 255 characters.")));
+					List.of(new ErrorResponse.Detail("Idempotency-Key", "Header must be at most 255 characters.")));
 		}
 		return trimmed;
 	}
@@ -131,13 +128,7 @@ public class OrderService {
 				BigDecimal.valueOf(request.deliveryLng()).stripTrailingZeros().toPlainString(),
 				request.deliveryAddress() == null ? "" : request.deliveryAddress().trim());
 
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return HexFormat.of().formatHex(digest.digest(canonical.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (NoSuchAlgorithmException exception) {
-			throw new IllegalStateException("SHA-256 is not available.", exception);
-		}
+		return Hashing.sha256Hex(canonical);
 	}
 
 }

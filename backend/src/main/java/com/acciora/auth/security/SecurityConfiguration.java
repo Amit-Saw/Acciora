@@ -40,6 +40,8 @@ public class SecurityConfiguration {
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+						// The payment webhook authenticates requests through its HMAC signature instead of JWT.
+						.requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/docs", "/docs/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
