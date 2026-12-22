@@ -113,9 +113,9 @@ Do not repeatedly reread completed task descriptions.
 | Next task | ACC-044 |
 | Current milestone | Deployment and Submission |
 | Last verified task | ACC-043 (deployment preparation) |
-| Last confirmed commit | 2fc1473 (backend and frontend CI passed) |
+| Last confirmed commit | c530ec7 (backend and frontend CI passed) |
 | Active blocker | B-004 (deployed hosting/SSE and Redis durability); B-005/B-006 remain open |
-| CI status | CI passed for 2fc1473; frontend fix not yet committed |
+| CI status | CI passed for c530ec7 |
 | Deployment status | Frontend and backend live; end-to-end verification incomplete |
 | Owner decision pending | None for foundation |
 
@@ -1689,7 +1689,9 @@ Acceptance:
 
 Deployment investigation (2026-12-23): Vercel serves the frontend and its production bundle points to Render. Initial Render startup failed because local PostgreSQL credentials were configured for Neon; corrected credentials allowed all six Flyway migrations to complete. A deployed one-order simulator smoke completed payment, dispatch, pickup and delivery in 51.8 seconds with zero reported integrity violations. An authorized SSE request received its snapshot and a live cancellation update. A focused Gemini request executed `getOrderDetails` with actual order data in 19.2 seconds; a broader request timed out and fell back. Fixes for Swagger UI access, SSE error negotiation and AI source/grounding passed Maven clean verify (245 unit and 259 integration tests, coverage gates met), isolated image startup and GitHub CI. Render deployed commit 2fc1473; health is UP, `/docs` returns 200, an unauthorized SSE request returns JSON 404, and a general model response is labeled `AI_GENERAL`. Mandatory-scale workloads remain outstanding. The free Redis instance has persistence disabled and an allkeys-LRU eviction policy, so dispatch durability is not established. The Gemini key and evaluation webhook secret were exposed in prior session output and require coordinated rotation.
 
-Frontend deployment investigation (2026-12-23): browser registration and login succeeded, but initial protected requests after navigation omitted the JWT and received 401; retry succeeded with the token. A StrictMode routing regression reproduced the navigation-related authentication bridge race. The local fix passed lint, typecheck, production build and all 79 frontend tests (91.76% statement coverage); deployment verification is pending.
+Frontend deployment investigation (2026-12-23): browser registration and login succeeded, but initial protected requests after navigation omitted the JWT and received 401; retry succeeded with the token. A StrictMode routing regression reproduced the navigation-related authentication bridge race. The fix passed lint, typecheck, production build and all 79 frontend tests (91.76% statement coverage). Vercel deployed commit c530ec7; a fresh browser registration, login and restaurant discovery succeeded, with JWTs on the first orders and restaurant requests.
+
+Post-fix smoke: Render commit 2fc1473 completed a one-order payment-to-delivery simulator run in 12.8 seconds with zero simulator-reported integrity violations. Repeating an order idempotency key returned the same order, and the original and duplicate signed webhook returned 200 with the order remaining paid. A post-fix Gemini request executed `getOrderDetails` and returned the actual order status. These checks do not establish the mandatory 200/300-order performance, database-wide integrity, full recovery, or complete four-role browser workflows.
 
 ### ACC-045 — Final Evaluation and Submission Readiness
 

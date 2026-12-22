@@ -1625,7 +1625,10 @@ Provider selection remains subject to runtime compatibility and resource limits.
 | GitHub repository | https://github.com/Amit-Saw/Acciora |
 
 Deployment is not yet submission-ready: complete the checks below, including deployed SSE,
-AI and workload verification. The free Redis service has no persistence and permits eviction.
+full role workflows and workload verification. A one-order deployed delivery smoke test,
+SSE snapshot and live cancellation update, and a focused Gemini tool call have succeeded.
+The free Redis service has no persistence and permits eviction; free-tier cold starts and
+the 200/300-order workloads remain unverified.
 
 ### Deployment Verification
 
