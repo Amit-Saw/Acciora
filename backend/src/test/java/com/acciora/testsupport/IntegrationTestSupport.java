@@ -29,6 +29,7 @@ public abstract class IntegrationTestSupport {
 		registry.add("acciora.outbox.poll-interval-ms", () -> "3600000");
 		registry.add("acciora.dispatch.consume-interval-ms", () -> "3600000");
 		registry.add("acciora.dispatch.recovery-interval-ms", () -> "3600000");
+		registry.add("acciora.dispatch.expiration-interval-ms", () -> "3600000");
 		registry.add("acciora.rider-location.cleanup-interval-ms", () -> "3600000");
 	}
 

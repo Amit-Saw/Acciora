@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-020 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-021 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-021 |
+| Next task | ACC-022 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-020 |
-| Last confirmed commit | 14e4a81 (ACC-019; remote CI passed) |
+| Last verified task | ACC-021 |
+| Last confirmed commit | bd54f8c (ACC-020; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -895,7 +895,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-020
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -911,6 +911,13 @@ Acceptance:
 - Expired offers are excluded.
 - Expiration triggers another eligible attempt.
 - Duplicate expiration effects are prevented.
+
+Verification (2026-12-22):
+
+- GET /api/riders/{id}/offers is RIDER-only and owner-scoped; it returns only PENDING offers whose expiry is still in the future, ordered by creation time and identifier, with the mandatory offer_id/order_id fields plus permitted extras.
+- A scheduled expiration processor locks due offers with SKIP LOCKED, expires them conditionally, moves the job to WAITING_FOR_RIDER and persists a DISPATCH_REQUESTED outbox event in the same transaction.
+- Repeated expiration runs produce no duplicate effects, and the next worker cycle creates the next offer for the next eligible rider (attempt 2).
+- `OfferApiIT`: 5 tests; `OfferExpirationIT`: 4 tests. Full verify: 210 unit/MockMvc cases and 159 integration tests passed; coverage gates passed.
 
 ### ACC-022 — Atomic Offer Acceptance
 
@@ -1621,7 +1628,7 @@ Update it together with the current execution pointer.
 | ACC-018 | Stream messaging | P0 | VERIFIED |
 | ACC-019 | Dispatch workers | P0 | VERIFIED |
 | ACC-020 | Candidate selection | P0 | VERIFIED |
-| ACC-021 | Offer expiration | P0 | TODO |
+| ACC-021 | Offer expiration | P0 | VERIFIED |
 | ACC-022 | Offer acceptance | P0 | TODO |
 | ACC-023 | Assignment lifecycle | P0 | TODO |
 | ACC-024 | Tracking events | P0 | TODO |
@@ -1999,6 +2006,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-020 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Offer retrieval/expiration remains ACC-021
+```
+
+```text
+Task: ACC-021
+Status: VERIFIED
+Implementation: Owner-scoped actionable offer retrieval and duplicate-safe offer expiration with redispatch signalling.
+TDD: RED confirmed (3 failures in each new IT); GREEN after implementation
+Tests: Unit 210 passed overall; Integration 159 passed (5 OfferApiIT, 4 OfferExpirationIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: Conditional updates under FOR UPDATE SKIP LOCKED prevent duplicate expiration effects
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-021 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: None
 ```
 
 ---
