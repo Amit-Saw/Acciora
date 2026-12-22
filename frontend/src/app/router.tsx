@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/pages/LoginPage";
@@ -14,7 +15,10 @@ import { CustomerOverviewPage, RestaurantOverviewPage } from "../features/orders
 import { RiderDashboardPage } from "../features/rider/RiderDashboardPage";
 import { RiderOffersPage } from "../features/rider/RiderOffersPage";
 import { RiderAssignmentDetailsPage, RiderAssignmentsPage } from "../features/rider/RiderAssignmentsPage";
-import { OrderTrackingPage } from "../features/tracking/OrderTrackingPage";
+
+// The tracking page pulls in Leaflet; keep it out of the initial bundle.
+const OrderTrackingPage = lazy(() => import("../features/tracking/OrderTrackingPage")
+	.then(module => ({ default: module.OrderTrackingPage })));
 import { SupportPanel } from "../features/support/SupportPanel";
 import { AdminDelaysPage, AdminOrdersPage, AdminOverviewPage } from "../features/admin/AdminPages";
 
@@ -25,7 +29,8 @@ function RootRedirect() {
 
 export function AppRoutes() {
 	return (
-		<Routes>
+		<Suspense fallback={<p role="status" className="p-4 text-sm text-muted">Loading…</p>}>
+			<Routes>
 			<Route path="/" element={<RootRedirect />} />
 			<Route path="/login" element={<LoginPage />} />
 			<Route path="/register" element={<RegisterPage />} />
@@ -62,5 +67,6 @@ export function AppRoutes() {
 			</Route>
 			<Route path="*" element={<NotFoundPage />} />
 		</Routes>
+		</Suspense>
 	);
 }
