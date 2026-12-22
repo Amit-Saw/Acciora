@@ -1620,7 +1620,7 @@ Provider selection remains subject to runtime compatibility and resource limits.
 |---|---|
 | Live frontend | https://acciora.vercel.app |
 | Backend API | https://acciora-backend.onrender.com |
-| OpenAPI documentation | https://acciora-backend.onrender.com/docs (UI access fix pending deployment) |
+| OpenAPI documentation | https://acciora-backend.onrender.com/docs |
 | Health endpoint | https://acciora-backend.onrender.com/actuator/health |
 | GitHub repository | https://github.com/Amit-Saw/Acciora |
 

@@ -24,7 +24,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const [session, setSession] = useState<{ token: string; user: AuthUser } | null>(null);
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
+	const navigateRef = useRef(navigate);
 	const sessionRef = useRef(session);
+
+	// Keep the API bridge registered while React Router changes navigate on route transitions.
+	useEffect(() => {
+		navigateRef.current = navigate;
+	}, [navigate]);
 
 	const logout = useCallback(() => {
 		sessionRef.current = null;
@@ -53,11 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			getToken: () => sessionRef.current?.token ?? null,
 			onUnauthorized: () => {
 				logout();
-				navigate("/login", { replace: true });
+				navigateRef.current("/login", { replace: true });
 			}
 		});
 		return () => resetApiConfiguration();
-	}, [logout, navigate]);
+	}, [logout]);
 
 	const value = useMemo<AuthContextValue>(() => ({
 		user: session?.user ?? null,

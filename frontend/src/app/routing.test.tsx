@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { render, screen, within } from "@testing-library/react";
 import { Link, Route, Routes } from "react-router-dom";
@@ -42,6 +43,29 @@ describe("routing and session", () => {
 		expect(links[0]).toHaveAttribute("href", "/restaurant");
 		expect(links[1]).toHaveAttribute("href", "/restaurant/orders");
 		expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
+	});
+
+	it("sends the authenticated token on initial requests after navigation", async () => {
+		const requests: Array<{ path: string; authorization: string | null }> = [];
+		vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+			requests.push({ path, authorization: new Headers(init?.headers).get("Authorization") });
+			if (path === "/api/auth/login") return jsonResponse(loginBody("CUSTOMER"));
+			if (path.startsWith("/api/restaurants")) {
+				return jsonResponse({ restaurants: [], page: 0, size: 20, total_elements: 0, total_pages: 0 });
+			}
+			return jsonResponse({ orders: [], page: 0, size: 20, total_elements: 0, total_pages: 0 });
+		}));
+		window.history.pushState({}, "", "/login");
+		render(<StrictMode><App /></StrictMode>);
+		await signIn();
+		await screen.findByRole("heading", { name: "Customer overview" });
+		await userEvent.click(screen.getByRole("link", { name: "Restaurants" }));
+		await screen.findByRole("heading", { name: "Restaurants" });
+		const protectedRequests = requests.filter(request => request.path.startsWith("/api/orders")
+			|| request.path.startsWith("/api/restaurants"));
+		expect(protectedRequests.some(request => request.path.startsWith("/api/orders"))).toBe(true);
+		expect(protectedRequests.some(request => request.path.startsWith("/api/restaurants"))).toBe(true);
+		expect(protectedRequests.every(request => request.authorization === "Bearer signed-token")).toBe(true);
 	});
 
 	it("denies a role mismatch without revealing the protected content", async () => {
