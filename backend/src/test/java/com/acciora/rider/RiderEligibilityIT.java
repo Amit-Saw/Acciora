@@ -5,6 +5,7 @@ import com.acciora.auth.domain.User;
 import com.acciora.auth.persistence.UserRepository;
 import com.acciora.rider.application.RiderEligibilityService;
 import com.acciora.rider.domain.Rider;
+import com.acciora.rider.location.NearbyRider;
 import com.acciora.rider.location.RiderLocationStore;
 import com.acciora.rider.persistence.RiderRepository;
 import com.acciora.testsupport.IntegrationTestSupport;
@@ -52,11 +53,11 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		Rider far = createRider("far", true, 2);
 		locations.update(far.getId(), LAT + 0.5, LNG, null, Duration.ofSeconds(60));
 
-		List<UUID> result = eligibility.eligibleRiderIds(LAT, LNG, 5, 20);
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
 
-		assertTrue(result.contains(eligible.getId()));
+		assertTrue(ids.contains(eligible.getId()));
 		for (Rider rider : List.of(unavailable, atCapacity, disabled, offline, far)) {
-			assertFalse(result.contains(rider.getId()), rider.getDisplayName() + " must not be eligible");
+			assertFalse(ids.contains(rider.getId()), rider.getDisplayName() + " must not be eligible");
 		}
 	}
 
@@ -67,21 +68,35 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		locations.update(farther.getId(), LAT + 0.02, LNG, null, Duration.ofSeconds(60));
 		locations.update(near.getId(), LAT + 0.001, LNG, null, Duration.ofSeconds(60));
 
-		List<UUID> result = eligibility.eligibleRiderIds(LAT, LNG, 5, 20);
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
 
-		assertTrue(result.indexOf(near.getId()) < result.indexOf(farther.getId()));
+		assertTrue(ids.indexOf(near.getId()) < ids.indexOf(farther.getId()));
+	}
+
+	@Test
+	void shouldBreakDistanceTiesDeterministicallyByRiderId() {
+		Rider first = createRider("tie-a", false, 2);
+		Rider second = createRider("tie-b", false, 2);
+		locations.update(first.getId(), LAT, LNG, null, Duration.ofSeconds(60));
+		locations.update(second.getId(), LAT, LNG, null, Duration.ofSeconds(60));
+
+		List<UUID> ids = ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20));
+		List<UUID> expected = new java.util.ArrayList<>(List.of(first.getId(), second.getId()));
+		expected.sort(java.util.Comparator.naturalOrder());
+
+		assertEquals(expected, ids);
 	}
 
 	@Test
 	void shouldRestoreEligibilityAfterFreshUpdate() {
 		Rider rider = createRider("expiring", true, 2);
 		locations.update(rider.getId(), LAT, LNG, null, Duration.ofMillis(500));
-		await().atMost(Duration.ofSeconds(5)).until(() -> !eligibility
-				.eligibleRiderIds(LAT, LNG, 5, 20).contains(rider.getId()));
+		await().atMost(Duration.ofSeconds(5)).until(() -> !ids(
+				eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()));
 
 		locations.update(rider.getId(), LAT, LNG, null, Duration.ofSeconds(60));
 
-		assertTrue(eligibility.eligibleRiderIds(LAT, LNG, 5, 20).contains(rider.getId()));
+		assertTrue(ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()));
 	}
 
 	@Test
@@ -90,8 +105,12 @@ class RiderEligibilityIT extends IntegrationTestSupport {
 		rider.updateAvailability(false);
 
 		assertTrue(locations.find(rider.getId()).isPresent(), "rider is online with a fresh location");
-		assertFalse(eligibility.eligibleRiderIds(LAT, LNG, 5, 20).contains(rider.getId()),
+		assertFalse(ids(eligibility.eligibleNearbyRiders(LAT, LNG, 5, 20)).contains(rider.getId()),
 				"online does not imply available");
+	}
+
+	private List<UUID> ids(List<NearbyRider> nearby) {
+		return nearby.stream().map(NearbyRider::riderId).toList();
 	}
 
 	private Rider createRider(String name, boolean withLocation, int capacity) {

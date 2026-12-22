@@ -30,7 +30,7 @@ class OutboxPublisherTest {
 
 	@Test
 	void shouldRouteTrackingEventsToPubSubChannel() {
-		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "ORDER_ACCEPTED", UUID.randomUUID(), "{}", 1);
+		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "ORDER_READY", UUID.randomUUID(), "{}", 1);
 		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
 		when(store.markPublished(any(), any(), any())).thenReturn(true);
 

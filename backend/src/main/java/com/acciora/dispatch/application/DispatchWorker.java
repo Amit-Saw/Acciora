@@ -25,20 +25,26 @@ public class DispatchWorker implements DispatchMessageHandler {
 
 	private final DispatchJobStore store;
 
+	private final DispatchAssignmentService assignmentService;
+
 	private final Clock clock;
 
-	public DispatchWorker(DispatchJobStore store, Clock clock) {
+	public DispatchWorker(DispatchJobStore store, DispatchAssignmentService assignmentService, Clock clock) {
 		this.store = store;
+		this.assignmentService = assignmentService;
 		this.clock = clock;
 	}
 
 	@Override
 	public void handle(DispatchMessage message) {
-		if (!"DISPATCH_REQUESTED".equals(message.eventType())) {
+		Instant now = clock.instant();
+		if ("ORDER_ACCEPTED".equals(message.eventType())) {
+			store.ensureJob(message.aggregateId(), now);
+		}
+		else if (!"DISPATCH_REQUESTED".equals(message.eventType())) {
 			return;
 		}
 		UUID leaseToken = UUID.randomUUID();
-		Instant now = clock.instant();
 		Optional<DispatchJobClaim> claim = store.claim(message.aggregateId(), leaseToken, now,
 				now.plusSeconds(LEASE_SECONDS));
 		if (claim.isEmpty()) {
@@ -46,10 +52,12 @@ public class DispatchWorker implements DispatchMessageHandler {
 		}
 		DispatchJobClaim job = claim.get();
 		try {
-			// Rider selection and offer creation arrive with ACC-020; until then the
-			// job waits with bounded backoff instead of spinning.
-			store.releaseForRetry(job.id(), leaseToken, clock.instant().plusSeconds(backoffSeconds(job.attemptCount())),
-					"RIDER_SELECTION_PENDING", clock.instant());
+			boolean offered = assignmentService.createOffer(job.orderId(), job.id(), leaseToken);
+			if (!offered) {
+				store.releaseForRetry(job.id(), leaseToken,
+						clock.instant().plusSeconds(backoffSeconds(job.attemptCount())), "NO_ELIGIBLE_RIDER",
+						clock.instant());
+			}
 		}
 		catch (RuntimeException exception) {
 			store.releaseForRetry(job.id(), leaseToken, clock.instant().plusSeconds(30), "PROCESSING_ERROR",

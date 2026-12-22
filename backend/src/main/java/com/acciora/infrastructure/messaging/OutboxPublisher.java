@@ -18,7 +18,7 @@ public class OutboxPublisher {
 
 	private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
 
-	private static final Set<String> STREAM_EVENT_TYPES = Set.of("DISPATCH_REQUESTED");
+	private static final Set<String> STREAM_EVENT_TYPES = Set.of("DISPATCH_REQUESTED", "ORDER_ACCEPTED");
 
 	private final OutboxEventStore store;
 

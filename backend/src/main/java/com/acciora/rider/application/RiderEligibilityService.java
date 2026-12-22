@@ -1,15 +1,15 @@
 package com.acciora.rider.application;
 
+import com.acciora.rider.domain.Rider;
 import com.acciora.rider.location.NearbyRider;
 import com.acciora.rider.location.RiderLocationStore;
-import com.acciora.rider.domain.Rider;
 import com.acciora.rider.persistence.RiderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -27,12 +27,12 @@ public class RiderEligibilityService {
 	}
 
 	/**
-	 * Returns rider identifiers eligible for a new delivery offer, nearest first.
-	 * Freshness comes from Redis; availability, enablement and capacity come from
-	 * authoritative database state, retrieved in one bounded batch query.
+	 * Returns eligible nearby riders ordered deterministically by distance, then
+	 * rider identifier. Freshness comes from Redis; availability, enablement and
+	 * capacity come from authoritative database state in one bounded batch query.
 	 */
 	@Transactional(readOnly = true)
-	public List<UUID> eligibleRiderIds(double latitude, double longitude, double radiusKm, int limit) {
+	public List<NearbyRider> eligibleNearbyRiders(double latitude, double longitude, double radiusKm, int limit) {
 		List<NearbyRider> nearby = locations.findNearby(latitude, longitude, radiusKm, limit);
 		if (nearby.isEmpty()) {
 			return List.of();
@@ -41,12 +41,13 @@ public class RiderEligibilityService {
 				.collect(Collectors.toMap(Rider::getId, Function.identity()));
 
 		return nearby.stream()
-				.map(candidate -> byId.get(candidate.riderId()))
-				.filter(Objects::nonNull)
-				.filter(rider -> rider.isEnabled())
-				.filter(rider -> rider.isAvailable())
-				.filter(rider -> rider.getActiveAssignments() < rider.getCapacity())
-				.map(Rider::getId)
+				.sorted(Comparator.comparingDouble(NearbyRider::distanceMeters)
+						.thenComparing(NearbyRider::riderId))
+				.filter(candidate -> {
+					Rider rider = byId.get(candidate.riderId());
+					return rider != null && rider.isEnabled() && rider.isAvailable()
+							&& rider.getActiveAssignments() < rider.getCapacity();
+				})
 				.toList();
 	}
 }

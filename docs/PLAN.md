@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-019 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
+| Implementation status | ACC-001 to ACC-010 and ACC-012 to ACC-020 verified; ACC-011 verified for its independently testable scope; cross-module assignment integration open |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-020 |
+| Next task | ACC-021 |
 | Current milestone | Asynchronous Dispatch |
-| Last verified task | ACC-019 |
-| Last confirmed commit | 3cea0bb (ACC-018; remote CI passed) |
+| Last verified task | ACC-020 |
+| Last confirmed commit | 14e4a81 (ACC-019; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -863,7 +863,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-016, ACC-019
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -881,6 +881,15 @@ Acceptance:
 - Offline and unavailable riders are excluded.
 - Capacity constraints are respected.
 - Duplicate actionable offers are prevented.
+
+Verification (2026-12-22):
+
+- Candidate selection orders deterministically by distance then rider identifier and excludes offline, unavailable, disabled, capacity-exhausted and already-attempted riders.
+- Offer creation persists a 30-second PENDING offer with attempt number and distance, marks the job OFFER_PENDING and releases the lease; the partial unique index backs the duplicate guard.
+- ORDER_ACCEPTED messages idempotently create the dispatch job and drive the same flow; the outbox routes order-accepted events to the dispatch stream.
+- No candidate returns the job to WAITING_FOR_RIDER with bounded backoff.
+- `DispatchAssignmentIT`: 5 tests; `DispatchWorkerIT`: 4 tests; `RiderEligibilityIT`: 5 tests. Full verify: 210 unit/MockMvc cases and 150 integration tests passed; coverage gates passed.
+- Rider-facing offer retrieval and expiration remain ACC-021.
 
 ### ACC-021 — Offer Retrieval and Expiration
 
@@ -1611,7 +1620,7 @@ Update it together with the current execution pointer.
 | ACC-017 | Dispatch persistence | P0 | VERIFIED |
 | ACC-018 | Stream messaging | P0 | VERIFIED |
 | ACC-019 | Dispatch workers | P0 | VERIFIED |
-| ACC-020 | Candidate selection | P0 | TODO |
+| ACC-020 | Candidate selection | P0 | VERIFIED |
 | ACC-021 | Offer expiration | P0 | TODO |
 | ACC-022 | Offer acceptance | P0 | TODO |
 | ACC-023 | Assignment lifecycle | P0 | TODO |
@@ -1976,6 +1985,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-019 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: Rider selection and offer creation remain ACC-020
+```
+
+```text
+Task: ACC-020
+Status: VERIFIED
+Implementation: Deterministic candidate selection, offer creation, order-accepted job creation and no-candidate retry.
+TDD: RED confirmed (routing, staleness and geometry failures reproduced); GREEN after corrections
+Tests: Unit 210 passed overall; Integration 150 passed (5 DispatchAssignmentIT, 4 DispatchWorkerIT, 5 RiderEligibilityIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: Claim serialization plus partial unique pending-offer index
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-020 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Offer retrieval/expiration remains ACC-021
 ```
 
 ---

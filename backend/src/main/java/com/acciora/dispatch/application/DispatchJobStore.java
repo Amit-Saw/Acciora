@@ -70,4 +70,33 @@ public class DispatchJobStore {
 				LIMIT ?
 				""", (resultSet, index) -> resultSet.getObject("order_id", UUID.class), Timestamp.from(now), limit);
 	}
+
+	public void ensureJob(UUID orderId, Instant now) {
+		jdbc.update("""
+				INSERT INTO dispatch_jobs (id, order_id, status, attempt_count, created_at, updated_at)
+				VALUES (?, ?, 'PENDING', 0, ?, ?)
+				ON CONFLICT (order_id) DO NOTHING
+				""", UUID.randomUUID(), orderId, Timestamp.from(now), Timestamp.from(now));
+	}
+
+	public List<UUID> attemptedRiderIds(UUID dispatchJobId) {
+		return jdbc.queryForList("SELECT rider_id FROM rider_offers WHERE dispatch_job_id = ?", UUID.class,
+				dispatchJobId);
+	}
+
+	public int nextAttemptNumber(UUID dispatchJobId) {
+		Integer next = jdbc.queryForObject(
+				"SELECT coalesce(max(attempt_number), 0) + 1 FROM rider_offers WHERE dispatch_job_id = ?",
+				Integer.class, dispatchJobId);
+		return next == null ? 1 : next;
+	}
+
+	public boolean markOfferPending(UUID jobId, UUID leaseToken, Instant now) {
+		return jdbc.update("""
+				UPDATE dispatch_jobs
+				SET status = 'OFFER_PENDING', next_attempt_at = NULL, lease_token = NULL, lease_until = NULL,
+				    updated_at = ?
+				WHERE id = ? AND lease_token = ?
+				""", Timestamp.from(now), jobId, leaseToken) == 1;
+	}
 }

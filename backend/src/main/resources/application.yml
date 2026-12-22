@@ -34,6 +34,10 @@ acciora:
     batch-size: ${OUTBOX_BATCH_SIZE:100}
     lease-seconds: ${OUTBOX_LEASE_SECONDS:30}
     max-retry-seconds: ${OUTBOX_MAX_RETRY_SECONDS:60}
+  dispatch:
+    radius-km: ${DISPATCH_RADIUS_KM:5}
+    candidate-limit: ${DISPATCH_CANDIDATE_LIMIT:50}
+    offer-ttl-seconds: ${DISPATCH_OFFER_TTL_SECONDS:30}
 
 springdoc:
   swagger-ui:
