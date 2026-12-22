@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Foundation implementation |
-| Implementation status | ACC-001 to ACC-005 verified; feature work in progress |
+| Implementation status | ACC-001 to ACC-006 verified; feature work in progress |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-006 |
+| Next task | ACC-007 |
 | Current milestone | Authentication and Actors |
-| Last verified task | ACC-005 |
-| Last confirmed commit | 5bfda11 (ACC-004 checkpoint) |
+| Last verified task | ACC-006 |
+| Last confirmed commit | e65a49a (ACC-005 checkpoint) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -391,7 +391,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-005
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -408,6 +408,14 @@ Acceptance:
 - Expired tokens are rejected.
 - Insufficient roles are rejected.
 - Cross-actor access is prevented.
+
+Verification (2026-12-22):
+
+- Missing, malformed, forged, expired and wrong-issuer tokens are rejected with 401.
+- Method security enforces role restrictions: customer receives 403 for an ADMIN-only operation; admin succeeds.
+- Structured JSON authentication (401) and access-denied (403) errors follow the API error contract.
+- Actor identity is resolved from the authenticated principal and persisted profiles, never from client input.
+- `AuthApiIT`: 17 contract integration tests pass.
 
 ### ACC-007 — Validation and Error Infrastructure
 
@@ -1465,7 +1473,7 @@ Update it together with the current execution pointer.
 | ACC-003 | Infrastructure and quality | P0 | VERIFIED |
 | ACC-004 | Actor persistence | P0 | VERIFIED |
 | ACC-005 | Registration and login | P0 | VERIFIED |
-| ACC-006 | Authorization | P0 | TODO |
+| ACC-006 | Authorization | P0 | VERIFIED |
 | ACC-007 | Validation and errors | P0 | TODO |
 | ACC-008 | Order persistence | P0 | TODO |
 | ACC-009 | Idempotent creation | P0 | TODO |
@@ -1662,6 +1670,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-005 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-006
+Status: VERIFIED
+Implementation: Issuer-validated JWT decoding, method security, structured 401/403 error handling.
+TDD: RED confirmed (3 failures: issuer accepted, role not enforced, no JSON error body); GREEN after implementation
+Tests: Unit 10 passed; Integration 17 passed (AuthApiIT)
+Integration: Real PostgreSQL 17 via Testcontainers; MockMvc through full security filter chain
+Concurrency: N/A
+Coverage: JaCoCo check passed
+Commit: Recorded in git log (ACC-006 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: TOKEN_EXPIRED detection relies on decoder error message text; revisit with structured error work in ACC-007
 ```
 
 ---
