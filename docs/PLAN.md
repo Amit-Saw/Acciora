@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; ACC-030-B pending credentials; frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend foundation ACC-037 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-037 |
-| Current milestone | Backend complete; Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-036 (backend regression gate) |
-| Last confirmed commit | 4fe81d1 (ACC-035; remote CI passed) |
+| Next task | ACC-038 |
+| Current milestone | Frontend (M7 live-AI gate remains blocked) |
+| Last verified task | ACC-037 (frontend foundation and authentication) |
+| Last confirmed commit | 7eaf751 (ACC-036; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-035 passing; ACC-036 awaiting commit/push |
+| CI status | ACC-036 passing; backend CI does not build the frontend |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1433,7 +1433,17 @@ Milestone gate: Backend ready for final frontend integration.
 
 Priority: P0
 Dependencies: ACC-001, ACC-007
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- Created `frontend/` with React 19.3.1, TypeScript 5.9.3, Vite 8.4.5, Tailwind CSS 4.3.5, React Router 7.18.8, TanStack Query, Lucide icons, Vitest 4.1.12, Testing Library and jsdom; `package-lock.json` committed for reproducible installs. Versions align with the ENGINEERING baselines (frontend dependency gate now resolved).
+- Implemented semantic light/dark theme tokens with a persisted theme context and toggle; shared authenticated layout with role-conditional navigation, connection indicator (real browser online state) and logout; minimal reusable Button/Field/Card components.
+- Centralized fetch client (no Axios) with typed error contract, in-memory bearer token, and a 401 handler. AuthContext keeps the session in memory only, clears TanStack Query caches on login/logout and on 401, and redirects to login. ProtectedRoute enforces role routing; the backend remains the security boundary.
+- Login and customer registration pages validate locally, show loading states, prevent duplicate submissions, keep credential errors generic, and redirect by backend-issued role.
+- Tests: 16 passed across login (validation, real-role redirect, generic rejection, duplicate-submit prevention), registration (validation, exact payload, conflict), routing/session (default route, protected redirect, role-only navigation, role mismatch denial, logout clearing state), theme toggle and HTTP client. Coverage: 95% lines (minimum 75%), 84.4% branches. `npm run build` (tsc + Vite) passed.
+- Live verification through the Vite dev proxy against the real backend: customer registration, login (Bearer, 1800 s) and /api/auth/me returned the same actor; /api/auth/me without a token returned 401. The Vite proxy avoids cross-origin development since the backend has no CORS configuration.
+- Backend CI does not build or test the frontend; frontend verification is local (`npm test`, `npm run build`).
 
 Scope:
 
@@ -1784,7 +1794,7 @@ Update it together with the current execution pointer.
 | ACC-034 | Mandatory simulator | P0 | DONE |
 | ACC-035 | Evaluation workload | P0 | DONE |
 | ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
-| ACC-037 | Frontend foundation | P0 | TODO |
+| ACC-037 | Frontend foundation | P0 | VERIFIED (local; backend CI does not build frontend) |
 | ACC-038 | Customer and restaurant | P0 | TODO |
 | ACC-039 | Rider interface | P0 | TODO |
 | ACC-040 | Tracking interface | P0 | TODO |
@@ -1894,6 +1904,21 @@ Coverage: N/A
 Commit: fc89bcf (environment checkpoint)
 Push/CI: Pushed; CI not configured yet
 Outstanding issues: Frontend dependency gate deferred to ACC-037; AI availability tracked as B-003
+```
+
+```text
+Task: ACC-037
+Status: VERIFIED
+Implementation: React/TypeScript/Vite/Tailwind foundation with themes, memory-only auth, protected role routing and shared layout.
+TDD: Tests written with each foundation module; import and accessible-name defects corrected from RED runs
+Tests: Frontend 16 passed; coverage 95% lines, 84.4% branches; production build passed
+Integration: Live register/login/me through the Vite proxy against the real backend; unauthenticated me returned 401
+Concurrency: N/A (single-page client foundation)
+Coverage: 95% lines (minimum 75%)
+Dependencies: React 19.3.1, TypeScript 5.9.3, Vite 8.4.5, Tailwind 4.3.5, React Router 7.18.8, Vitest 4.1.12; lockfile committed
+Commit: Recorded in git log (ACC-037 checkpoint)
+Push/CI: Pushed to origin/main; backend CI does not build the frontend
+Outstanding issues: Remaining role workflows (ACC-038 to ACC-042); ACC-030-B/B-003 open
 ```
 
 ```text

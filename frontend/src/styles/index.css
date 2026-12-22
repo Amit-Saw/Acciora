@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Semantic theme tokens from FRONTEND.md 6.2. Components never hardcode colors. */
+:root,
+[data-theme="light"] {
+	--app-background: #f8fafc;
+	--app-surface: #ffffff;
+	--app-elevated: #f1f5f9;
+	--app-ink: #0f172a;
+	--app-muted: #475569;
+	--app-border: #e2e8f0;
+	--app-accent: #0f766e;
+	--app-accent-hover: #115e59;
+	--app-success: #15803d;
+	--app-warning: #b45309;
+	--app-danger: #b91c1c;
+	--app-info: #1d4ed8;
+}
+
+[data-theme="dark"] {
+	--app-background: #0b1120;
+	--app-surface: #111827;
+	--app-elevated: #1e293b;
+	--app-ink: #f1f5f9;
+	--app-muted: #94a3b8;
+	--app-border: #334155;
+	--app-accent: #2dd4bf;
+	--app-accent-hover: #5eead4;
+	--app-success: #4ade80;
+	--app-warning: #fbbf24;
+	--app-danger: #f87171;
+	--app-info: #60a5fa;
+}
+
+@theme inline {
+	--color-background: var(--app-background);
+	--color-surface: var(--app-surface);
+	--color-elevated: var(--app-elevated);
+	--color-ink: var(--app-ink);
+	--color-muted: var(--app-muted);
+	--color-border: var(--app-border);
+	--color-accent: var(--app-accent);
+	--color-accent-hover: var(--app-accent-hover);
+	--color-success: var(--app-success);
+	--color-warning: var(--app-warning);
+	--color-danger: var(--app-danger);
+	--color-info: var(--app-info);
+}
+
+html,
+body,
+#root {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	background-color: var(--app-background);
+	color: var(--app-ink);
+	font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
