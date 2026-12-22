@@ -23,11 +23,16 @@ export interface NavItem {
 export function navigationFor(role: Role): NavItem[] {
 	const items = [{ to: ROLE_HOME[role], label: "Overview" }];
 	if (role === "CUSTOMER") {
-		items.push({ to: "/customer/restaurants", label: "Restaurants" }, { to: "/customer/orders", label: "Orders" });
+		items.push({ to: "/customer/restaurants", label: "Restaurants" }, { to: "/customer/orders", label: "Orders" },
+			{ to: "/customer/support", label: "Support" });
 	}
 	if (role === "RESTAURANT") items.push({ to: "/restaurant/orders", label: "Orders" });
 	if (role === "RIDER") {
 		items.push({ to: "/rider/offers", label: "Offers" }, { to: "/rider/assignments", label: "Assignments" });
+	}
+	if (role === "ADMIN") {
+		items.push({ to: "/admin/orders", label: "Orders" }, { to: "/admin/delays", label: "Delays" },
+			{ to: "/admin/support", label: "Support" });
 	}
 	return items;
 }

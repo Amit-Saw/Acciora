@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { RegisterPage } from "../features/auth/pages/RegisterPage";
-import { RoleHomePage } from "../features/auth/pages/RoleHomePage";
 import { NotFoundPage, UnauthorizedPage } from "../features/auth/pages/StatusPages";
 import { ROLE_HOME } from "../features/auth/roles";
 import { ProtectedRoute } from "../shared/components/ProtectedRoute";
@@ -16,6 +15,8 @@ import { RiderDashboardPage } from "../features/rider/RiderDashboardPage";
 import { RiderOffersPage } from "../features/rider/RiderOffersPage";
 import { RiderAssignmentDetailsPage, RiderAssignmentsPage } from "../features/rider/RiderAssignmentsPage";
 import { OrderTrackingPage } from "../features/tracking/OrderTrackingPage";
+import { SupportPanel } from "../features/support/SupportPanel";
+import { AdminDelaysPage, AdminOrdersPage, AdminOverviewPage } from "../features/admin/AdminPages";
 
 function RootRedirect() {
 	const { user } = useAuth();
@@ -38,6 +39,7 @@ export function AppRoutes() {
 						<Route path="/customer/orders" element={<OrdersPage />} />
 						<Route path="/customer/orders/:id" element={<OrderDetailsPage />} />
 						<Route path="/customer/orders/:id/track" element={<OrderTrackingPage />} />
+						<Route path="/customer/support" element={<SupportPanel variant="customer" />} />
 					</Route>
 					<Route element={<ProtectedRoute roles={["RESTAURANT"]} />}>
 						<Route path="/restaurant" element={<RestaurantOverviewPage />} />
@@ -51,7 +53,10 @@ export function AppRoutes() {
 						<Route path="/rider/assignments/:id" element={<RiderAssignmentDetailsPage />} />
 					</Route>
 					<Route element={<ProtectedRoute roles={["ADMIN"]} />}>
-						<Route path="/admin" element={<RoleHomePage role="ADMIN" />} />
+						<Route path="/admin" element={<AdminOverviewPage />} />
+						<Route path="/admin/orders" element={<AdminOrdersPage />} />
+						<Route path="/admin/delays" element={<AdminDelaysPage />} />
+						<Route path="/admin/support" element={<SupportPanel variant="admin" />} />
 					</Route>
 				</Route>
 			</Route>

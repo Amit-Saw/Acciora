@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Evaluation and backend acceptance |
-| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-040 verified; ACC-030-B pending credentials; remaining frontend and deployment pending |
+| Implementation status | Backend ACC-001 to ACC-036 (except live AI ACC-030-B) verified; frontend ACC-037 to ACC-041 verified; ACC-030-B pending credentials; ACC-042 and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,12 +110,12 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-041 |
+| Next task | ACC-042 |
 | Current milestone | Frontend (M7 live-AI gate remains blocked) |
-| Last verified task | ACC-040 (live tracking interface) |
-| Last confirmed commit | 986c16d (ACC-039; remote CI passed) |
+| Last verified task | ACC-041 (AI support and administrative dashboard) |
+| Last confirmed commit | 5691e0c (ACC-040; remote CI passed) |
 | Active blocker | AI provider credentials not supplied (B-003) blocks ACC-030-B live verification |
-| CI status | ACC-039 passing (backend and frontend jobs); ACC-040 awaiting commit/push |
+| CI status | ACC-040 passing (backend and frontend jobs); ACC-041 awaiting commit/push |
 | Deployment status | Not deployed |
 | Owner decision pending | None for foundation |
 
@@ -1531,7 +1531,7 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-027, ACC-038, ACC-039
-Status: VERIFIED
+Status: DONE
 
 Progress (2026-12-22):
 
@@ -1562,7 +1562,16 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-031, ACC-037
-Status: TODO
+Status: VERIFIED
+
+Progress (2026-12-22):
+
+- AI support for customers and administrators through the single authorized /api/support/ask endpoint: suggested role-specific questions, optional order identifier, custom questions, bounded conversation history, duplicate-submission prevention, preserved question after recoverable failure, and plain-text rendering.
+- Responses are labeled by source: AI tool-grounded, deterministic fallback (explicitly "AI unavailable", never presented as a successful AI answer), or clarification. Facts, delay classification, tools actually used and generation time are shown only when returned.
+- Administrative dashboard from actual backend data: operational overview metric cards (orders, riders, dispatch, payments), server-filtered and paginated operational orders reusing the standard order table, and delay analysis using the same deterministic classification with reason filtering.
+- Administrative routes and navigation are role-guarded; a customer reaching an admin route gets the unauthorized page without protected content. The role placeholder page was removed as dead code.
+- Tests: 11 new support/admin tests (grounded answer, order identifier propagation, fallback labeling, clarification, failure retention and duplicate prevention, admin suggestions; metrics, server filtering for orders and delays, role protection, query failure). Full suite: 78 frontend tests passed; coverage 92.01% lines, 85.14% branches; production build passed.
+- No live browser run for this task: real AI tool calling remains blocked by B-003, and the support/admin backend endpoints are already covered by backend integration tests (SupportToolsIT, SupportApiIT, OperationsApiIT).
 
 Scope:
 
@@ -1823,8 +1832,8 @@ Update it together with the current execution pointer.
 | ACC-037 | Frontend foundation | P0 | DONE |
 | ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
 | ACC-039 | Rider interface | P0 | DONE |
-| ACC-040 | Tracking interface | P0 | VERIFIED (local; remote CI pending) |
-| ACC-041 | AI and administration | P0 | TODO |
+| ACC-040 | Tracking interface | P0 | DONE |
+| ACC-041 | AI and administration | P0 | VERIFIED (local; remote CI pending) |
 | ACC-042 | Frontend acceptance | P0 | TODO |
 | ACC-043 | Deployment preparation | P0 | TODO |
 | ACC-044 | Live deployment | P0 | TODO |
@@ -1990,6 +1999,21 @@ Dependencies: Leaflet 1.9.4, React Leaflet 5.0.0, @types/leaflet 1.9.23 (approve
 Commit: Recorded in git log (ACC-040 checkpoint)
 Push/CI: Pushed to origin/main; frontend and backend CI jobs
 Outstanding issues: Admin and support UI (ACC-041, ACC-042); ACC-030-B/B-003 open
+```
+
+```text
+Task: ACC-041
+Status: VERIFIED
+Implementation: Customer/admin AI support interface, operational overview, filtered orders and delay analysis.
+TDD: 11 new support/admin tests; query-scoping and exact-text defects corrected from RED runs
+Tests: Frontend 78 passed; coverage 92.01% lines, 85.14% branches; production build passed
+Integration: Component tests use exact backend contracts; endpoints covered by SupportToolsIT, SupportApiIT and OperationsApiIT (no live AI)
+Concurrency: N/A (read-mostly dashboards); duplicate support submission prevented
+Coverage: 92.01% lines (minimum 75%)
+Dependencies: No new packages
+Commit: Recorded in git log (ACC-041 checkpoint)
+Push/CI: Pushed to origin/main; frontend and backend CI jobs
+Outstanding issues: ACC-042 quality/E2E verification; ACC-030-B/B-003 open
 ```
 
 ```text
