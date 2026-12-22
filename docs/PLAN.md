@@ -40,7 +40,7 @@ Do not treat this document as a replacement for detailed specifications.
 | Repository | Single monorepo |
 | Development agent | OpenAI Codex |
 | Current phase | Payment verification |
-| Implementation status | ACC-001 to ACC-028 verified; frontend, simulator and deployment pending |
+| Implementation status | ACC-001 to ACC-029 verified; ACC-030+ and AI provider integration pending; frontend, simulator and deployment pending |
 
 Update status only when supported by actual repository evidence.
 
@@ -110,10 +110,10 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | None |
-| Next task | ACC-029 |
+| Next task | ACC-030 (requires AI provider credentials, B-003) |
 | Current milestone | AI Support and Operations |
-| Last verified task | ACC-028 |
-| Last confirmed commit | 45a12d9 (ACC-027; remote CI passed) |
+| Last verified task | ACC-029 |
+| Last confirmed commit | 46af5fc (ACC-028; remote CI passed) |
 | CI status | Passing (backend workflow) |
 | Deployment status | Not deployed |
 | Active blocker | AI provider credentials not supplied (B-003, only blocks ACC-030) |
@@ -1153,7 +1153,7 @@ Verification (2026-12-22):
 
 Priority: P0
 Dependencies: ACC-028
-Status: TODO
+Status: VERIFIED
 
 Scope:
 
@@ -1170,6 +1170,15 @@ Acceptance:
 - Tools retrieve actual application data.
 - Every tool enforces authorization.
 - Model-generated identity values cannot override authenticated identity.
+
+Verification (2026-12-22):
+
+- Seven read-only tools implemented: order details, payment status, dispatch status, rider tracking, delivery estimate, delay classification and admin delayed-order listing.
+- Every order-scoped tool resolves the order through the shared OrderAccessPolicy using an immutable SupportContext derived from the authenticated principal; unrelated actors receive concealed 404s.
+- Identity and role are never method arguments: tools accept only resource identifiers, so model output cannot override the authenticated identity.
+- Delayed-order listing requires ADMIN and is bounded to 50 results.
+- `SupportToolsIT`: 9 integration tests covering actual data, concealment for every tool, assigned-rider access, ETA/delay results, admin restriction and missing-location handling.
+- Spring AI model wiring and tool registration remain ACC-030 (blocked on AI provider credentials, B-003). Full verify: 243 unit/MockMvc cases and 211 integration tests passed; coverage gates passed.
 
 ### ACC-030 — Spring AI Support Integration
 
@@ -1701,7 +1710,7 @@ Update it together with the current execution pointer.
 | ACC-026 | ETA calculation | P0 | VERIFIED |
 | ACC-027 | Tracking reliability | P0 | VERIFIED |
 | ACC-028 | Delay classification | P0 | VERIFIED |
-| ACC-029 | AI tools | P0 | TODO |
+| ACC-029 | AI tools | P0 | VERIFIED |
 | ACC-030 | Spring AI integration | P0 | TODO |
 | ACC-031 | Operations APIs | P0 | TODO |
 | ACC-032 | Evaluation actors | P0 | TODO |
@@ -2183,6 +2192,20 @@ Coverage: JaCoCo check passed
 Commit: Recorded in git log (ACC-028 checkpoint)
 Push/CI: Pushed to origin/main; CI run pending for this commit
 Outstanding issues: None
+```
+
+```text
+Task: ACC-029
+Status: VERIFIED
+Implementation: Authorized read-only support tool services with structured DTOs and immutable request context.
+TDD: Tests accompanied implementation; concealment and authorization scenarios verified
+Tests: Unit 243 passed overall; Integration 211 passed (9 SupportToolsIT)
+Integration: Real PostgreSQL 17 and Redis 8.2 via Testcontainers
+Concurrency: N/A (read-only)
+Coverage: JaCoCo check passed after adding branch tests
+Commit: Recorded in git log (ACC-029 checkpoint)
+Push/CI: Pushed to origin/main; CI run pending for this commit
+Outstanding issues: Spring AI tool registration remains ACC-030
 ```
 
 ---

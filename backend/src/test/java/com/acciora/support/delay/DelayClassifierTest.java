@@ -137,6 +137,23 @@ class DelayClassifierTest {
 	}
 
 	@Test
+	void shouldNotFlagPickupWithoutReadyOrAssignmentTimestamps() {
+		DelayResult result = classifier.classify(evidence(OrderStatus.ACCEPTED, PaymentStatus.PAID,
+				NOW.minusSeconds(60 * 60), NOW.minusSeconds(30 * 60), null, null, NOW.minusSeconds(30), true, null,
+				null));
+
+		assertFalse(result.primaryReason() == DelayReason.PICKUP_DELAY);
+	}
+
+	@Test
+	void shouldHandleMissingCreatedAtWithoutInventingDelay() {
+		DelayResult result = classifier.classify(evidence(OrderStatus.PLACED, PaymentStatus.PAID, null, null,
+				null, null, null, false, null, null));
+
+		assertEquals(DelayReason.NONE, result.primaryReason());
+	}
+
+	@Test
 	void shouldBeDeterministicForIdenticalEvidence() {
 		DelayEvidence evidence = evidence(OrderStatus.ACCEPTED, PaymentStatus.PAID, NOW.minusSeconds(60 * 60),
 				NOW.minusSeconds(25 * 60), null, null, NOW.minusSeconds(20 * 60), false, null, null);

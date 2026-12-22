@@ -18,9 +18,10 @@ public class OrderAccessPolicy {
 	}
 
 	public boolean canAccess(Order order, Jwt jwt) {
-		Role role = Role.valueOf(jwt.getClaimAsString("role"));
-		UUID userId = UUID.fromString(jwt.getSubject());
+		return canAccess(order, UUID.fromString(jwt.getSubject()), Role.valueOf(jwt.getClaimAsString("role")));
+	}
 
+	public boolean canAccess(Order order, UUID userId, Role role) {
 		return switch (role) {
 			case CUSTOMER -> order.getCustomer().getUser().getId().equals(userId);
 			case RESTAURANT -> order.getRestaurant().getUser().getId().equals(userId);
