@@ -80,7 +80,10 @@ class EvaluationActorsIT extends IntegrationTestSupport {
 				assertEquals(role, jwt.getClaimAsString("role"));
 				assertEquals(actor.get("id").asText(), jwt.getClaimAsString("actor_id"));
 				assertNotEquals(jwt.getSubject(), actor.get("id").asText());
-				assertTrue(jwt.getExpiresAt().isAfter(java.time.Instant.now().plusSeconds(120)));
+				// Tokens must outlive the complete evaluation workload, not the 30-minute user default.
+				assertTrue(jwt.getExpiresAt().isAfter(jwt.getIssuedAt().plusSeconds(14_400 - 60)),
+						"evaluation token lifetime=" + java.time.Duration.between(jwt.getIssuedAt(),
+								jwt.getExpiresAt()));
 				mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
 						.andExpect(status().isOk())
 						.andExpect(jsonPath("$.actor_id").value(actor.get("id").asText()))

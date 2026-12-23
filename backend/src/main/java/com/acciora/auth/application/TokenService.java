@@ -27,12 +27,20 @@ public class TokenService {
 	}
 
 	public String issue(User user, UUID actorId) {
+		return issue(user, actorId, properties.expirationSeconds());
+	}
+
+	/**
+	 * Issues a token with an explicit lifetime. Evaluation actors use this to
+	 * outlive the complete workload; ordinary sessions keep the configured default.
+	 */
+	public String issue(User user, UUID actorId, long expirationSeconds) {
 		Instant now = clock.instant();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.issuer(properties.issuer())
 				.subject(user.getId().toString())
 				.issuedAt(now)
-				.expiresAt(now.plusSeconds(properties.expirationSeconds()))
+				.expiresAt(now.plusSeconds(expirationSeconds))
 				.id(UUID.randomUUID().toString())
 				.claim("role", user.getRole().name())
 				.claim("actor_id", actorId.toString())

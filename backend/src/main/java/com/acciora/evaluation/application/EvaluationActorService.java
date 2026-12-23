@@ -47,9 +47,13 @@ public class EvaluationActorService {
 	private final RiderLocationStore locations;
 	private final RiderLocationProperties locationProperties;
 
+	private final long tokenExpirationSeconds;
+
 	public EvaluationActorService(UserRepository users, RiderRepository riders,
 			RestaurantRepository restaurants, CustomerRepository customers, TokenService tokens,
-			RiderLocationStore locations, RiderLocationProperties locationProperties) {
+			RiderLocationStore locations, RiderLocationProperties locationProperties,
+			@org.springframework.beans.factory.annotation.Value(
+					"${acciora.evaluation.token-expiration-seconds:14400}") long tokenExpirationSeconds) {
 		this.users = users;
 		this.riders = riders;
 		this.restaurants = restaurants;
@@ -57,6 +61,7 @@ public class EvaluationActorService {
 		this.tokens = tokens;
 		this.locations = locations;
 		this.locationProperties = locationProperties;
+		this.tokenExpirationSeconds = tokenExpirationSeconds;
 	}
 
 	@Transactional
@@ -72,18 +77,21 @@ public class EvaluationActorService {
 			Rider rider = new Rider(user, "Evaluation rider", request.riderCapacity());
 			rider.updateAvailability(true);
 			riders.save(rider);
-			riderActors.add(new RiderActor(rider.getId(), tokens.issue(user, rider.getId()), rider.getCapacity()));
+			riderActors.add(new RiderActor(rider.getId(), tokens.issue(user, rider.getId(), tokenExpirationSeconds),
+					rider.getCapacity()));
 		}
 		for (int index = 0; index < request.restaurants(); index++) {
 			User user = newUser(Role.RESTAURANT);
 			Restaurant restaurant = restaurants.save(new Restaurant(user, "Evaluation kitchen",
 					request.near().lat(), request.near().lng(), null));
-			restaurantActors.add(new Actor(restaurant.getId(), tokens.issue(user, restaurant.getId())));
+			restaurantActors.add(new Actor(restaurant.getId(),
+					tokens.issue(user, restaurant.getId(), tokenExpirationSeconds)));
 		}
 		for (int index = 0; index < request.customers(); index++) {
 			User user = newUser(Role.CUSTOMER);
 			Customer customer = customers.save(new Customer(user, "Evaluation customer"));
-			customerActors.add(new Actor(customer.getId(), tokens.issue(user, customer.getId())));
+			customerActors.add(new Actor(customer.getId(),
+					tokens.issue(user, customer.getId(), tokenExpirationSeconds)));
 		}
 		// Detect ordinary database constraint failures before creating ephemeral state.
 		users.flush();
