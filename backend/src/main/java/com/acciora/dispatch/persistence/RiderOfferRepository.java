@@ -19,6 +19,7 @@ public interface RiderOfferRepository extends JpaRepository<RiderOffer, UUID> {
 
 	@Query("""
 			select o from RiderOffer o
+			join fetch o.order
 			where o.rider.id = :riderId
 			  and o.status = com.acciora.dispatch.domain.OfferStatus.PENDING
 			  and o.expiresAt > :now
