@@ -109,14 +109,14 @@ Do not repeatedly reread completed task descriptions.
 
 | Field | Value |
 |---|---|
-| Active task | ACC-044 |
+| Active task | ACC-045 |
 | Next task | ACC-045 |
 | Current milestone | Deployment and Submission |
-| Last verified task | ACC-043 (deployment preparation) |
-| Last confirmed commit | 91bba9a (backend and frontend CI passed) |
+| Last verified task | ACC-044 (live deployment) |
+| Last confirmed commit | 87c67c1 (backend and frontend CI passed) |
 | Active blocker | B-004 (free-tier Redis durability and hosting limits); B-005/B-006 remain open |
-| CI status | CI passed for 91bba9a; audit changes pending commit |
-| Deployment status | Frontend and backend live; audit fixes pending redeployment |
+| CI status | CI passed for 87c67c1 |
+| Deployment status | Backend a94f1e5 live (runtime code identical to 87c67c1); frontend 91bba9a live |
 | Owner decision pending | None (free-tier hosting and key rotation decisions recorded 2026-12-23) |
 
 Update this section when meaningful progress occurs.
@@ -1665,7 +1665,9 @@ Acceptance:
 
 Priority: P0
 Dependencies: ACC-043
-Status: IN_PROGRESS
+Status: DONE
+
+Final verification (2026-12-23): deployed `a94f1e5` served health UP, `/docs` 200, evaluation actor generation, order creation, authorized SSE snapshot and JSON 404 for unauthorized SSE. A one-order simulator smoke delivered with zero integrity violations, and Gemini executed a real order tool. Both CI jobs passed for `87c67c1`; the backend runs `a94f1e5`, whose production code is identical (the later commit changes only a test).
 
 Scope:
 
@@ -1712,7 +1714,9 @@ Infrastructure optimization audit (2026-12-23):
 
 Priority: P0
 Dependencies: ACC-044
-Status: TODO
+Status: IN_PROGRESS
+
+Progress (2026-12-23): deployed backend/frontend are public; `/docs` and health are accessible; a one-order dispatch smoke, SSE snapshot/live update and a real Gemini tool call passed; the repository is public. Outstanding: the mandatory deployed 200/300-order workloads (not run on the free tier by owner decision), browser-level four-role workflows (no credentials for restaurant/rider/admin UI logins), and mobile viewport verification (the browser tooling cannot emulate a device).
 
 Scope:
 
@@ -1874,8 +1878,8 @@ Update it together with the current execution pointer.
 | ACC-041 | AI and administration | P0 | DONE |
 | ACC-042 | Frontend acceptance | P0 | DONE |
 | ACC-043 | Deployment preparation | P0 | VERIFIED (B-004 hosting behavior unverified) |
-| ACC-044 | Live deployment | P0 | IN_PROGRESS |
-| ACC-045 | Final evaluation | P0 | TODO |
+| ACC-044 | Live deployment | P0 | DONE (Redis free-tier durability tracked as B-004) |
+| ACC-045 | Final evaluation | P0 | IN_PROGRESS |
 | ACC-046 | Order batching | P1 | TODO |
 | ACC-047 | Surge-aware dispatch | P1 | TODO |
 | ACC-048 | Rate limiting | P1 | TODO |
