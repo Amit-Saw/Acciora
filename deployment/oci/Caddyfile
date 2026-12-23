@@ -1,0 +1,7 @@
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:8080 {
+		health_uri /actuator/health
+		health_interval 15s
+	}
+}
