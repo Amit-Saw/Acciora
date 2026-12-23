@@ -31,6 +31,14 @@ public class DispatchStreamConsumer {
 
 	private static final Duration BLOCK = Duration.ofMillis(100);
 
+	private static final Duration PENDING_MIN_IDLE = Duration.ofSeconds(30);
+
+	private static final int MAX_IDLE_ROUNDS = 3;
+
+	private int idleRounds;
+
+	private int idleSkips;
+
 	private final StringRedisTemplate redis;
 
 	private final OutboxProperties properties;
@@ -81,22 +89,46 @@ public class DispatchStreamConsumer {
 	@Scheduled(fixedDelayString = "${acciora.dispatch.consume-interval-ms:250}")
 	public void poll() {
 		DispatchMessageHandler handler = handlerProvider.getIfAvailable();
-		if (handler == null || streamIsEmpty()) {
+		if (handler == null) {
 			return;
 		}
-		ensureGroup();
-		List<MapRecord<String, Object, Object>> records = redis.opsForStream().read(
-				Consumer.from(GROUP, consumerName), StreamReadOptions.empty().count(READ_COUNT).block(BLOCK),
-				StreamOffset.create(properties.streamKey(), ReadOffset.lastConsumed()));
-		for (MapRecord<String, Object, Object> record : records) {
-			process(handler, record);
+		if (idleSkips > 0) {
+			idleSkips--;
+			return;
+		}
+		int processed = 0;
+		if (!streamIsEmpty()) {
+			ensureGroup();
+			List<MapRecord<String, Object, Object>> records = redis.opsForStream().read(
+					Consumer.from(GROUP, consumerName), StreamReadOptions.empty().count(READ_COUNT).block(BLOCK),
+					StreamOffset.create(properties.streamKey(), ReadOffset.lastConsumed()));
+			for (MapRecord<String, Object, Object> record : records) {
+				if (process(handler, record)) {
+					processed++;
+				}
+			}
+		}
+		// Idle backoff (0.5s, 1s, then 2s) reduces command volume without delaying work:
+		// activity resets it immediately.
+		if (processed == 0) {
+			idleRounds = Math.min(idleRounds + 1, MAX_IDLE_ROUNDS);
+			idleSkips = (1 << idleRounds) - 1;
+		}
+		else {
+			idleRounds = 0;
+			idleSkips = 0;
 		}
 	}
 
 	/**
-	 * Claims messages left pending by dead consumers (at least once delivery).
-	 * Each claimed message is processed again; handlers must stay idempotent.
+	 * Periodically recover deliveries idle longer than the dispatch lease.
+	 * Claimed messages are processed again, so handlers must stay idempotent.
 	 */
+	@Scheduled(fixedDelayString = "${acciora.dispatch.pending-recovery-interval-ms:30000}")
+	public void recoverAbandonedMessages() {
+		recoverPending(PENDING_MIN_IDLE);
+	}
+
 	public int recoverPending(Duration minIdle) {
 		DispatchMessageHandler handler = handlerProvider.getIfAvailable();
 		if (handler == null || streamIsEmpty()) {
@@ -124,6 +156,8 @@ public class DispatchStreamConsumer {
 		try {
 			handler.handle(DispatchMessage.from(record.getValue()));
 			redis.opsForStream().acknowledge(properties.streamKey(), GROUP, record.getId());
+			// Redis is disposable: the result is durable in PostgreSQL, so drop the processed entry.
+			redis.opsForStream().delete(properties.streamKey(), record.getId());
 			return true;
 		}
 		catch (RuntimeException exception) {

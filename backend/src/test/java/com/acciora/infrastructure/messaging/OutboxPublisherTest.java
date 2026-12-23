@@ -74,6 +74,19 @@ class OutboxPublisherTest {
 		verify(store, never()).markPublished(any(), any(), any());
 	}
 
+	@Test
+	void shouldBackOffWhileNoEventsAreAvailable() {
+		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of());
+		OutboxPublisher publisher = new OutboxPublisher(store, redis, properties, CLOCK);
+
+		publisher.publishPending();
+		publisher.publishPending();
+		publisher.publishPending();
+
+		// Idle polls are skipped with exponential backoff instead of querying PostgreSQL every time.
+		verify(store, times(2)).claimBatch(any(), any(), any(), eq(10));
+	}
+
 	private void assertPublished(int published) {
 		org.junit.jupiter.api.Assertions.assertEquals(1, published);
 	}

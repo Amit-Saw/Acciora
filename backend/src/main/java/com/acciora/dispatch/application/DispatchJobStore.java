@@ -96,7 +96,8 @@ public class DispatchJobStore {
 				UPDATE dispatch_jobs
 				SET status = 'OFFER_PENDING', next_attempt_at = NULL, lease_token = NULL, lease_until = NULL,
 				    updated_at = ?
-				WHERE id = ? AND lease_token = ?
+				WHERE id = ? AND lease_token = ? AND status = 'PROCESSING'
+				  AND lease_until > clock_timestamp()
 				""", Timestamp.from(now), jobId, leaseToken) == 1;
 	}
 }

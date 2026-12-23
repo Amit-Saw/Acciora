@@ -124,6 +124,21 @@ class RiderLocationStoreIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldRemovePreviousGeoPositionWhenRiderMovesOutsideRedisLatitudeRange() {
+		store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
+		assertTrue(store.findNearby(lat, lng, 5, 20).stream().anyMatch(r -> r.riderId().equals(riderId)));
+
+		for (double polarLatitude : new double[] {89.5, -89.5}) {
+			store.update(riderId, polarLatitude, lng, null, Duration.ofSeconds(60));
+			assertEquals(polarLatitude, store.find(riderId).orElseThrow().latitude(), 0.000001);
+			assertTrue(store.findNearby(lat, lng, 5, 20).stream().noneMatch(r -> r.riderId().equals(riderId)),
+					"a fresh polar update must not leave the old GEO position eligible");
+			store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
+			assertTrue(store.findNearby(lat, lng, 5, 20).stream().anyMatch(r -> r.riderId().equals(riderId)));
+		}
+	}
+
+	@Test
 	void shouldRemoveAllLocationState() {
 		store.update(riderId, lat, lng, null, Duration.ofSeconds(60));
 		store.update(UUID.randomUUID(), lat, lng, null, Duration.ofSeconds(60));

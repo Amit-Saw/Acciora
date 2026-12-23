@@ -31,6 +31,9 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 	void setUp() {
 		redis.delete(properties.streamKey());
 		handler.reset();
+		// The shared consumer backs off after idle scheduler runs; each test starts active.
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleSkips", 0);
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleRounds", 0);
 	}
 
 	@Test
@@ -42,6 +45,8 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 		assertEquals(1, handler.attempts());
 		assertEquals(Set.of(eventId), handler.effects());
 		assertEquals(0, pending());
+		assertEquals(0, redis.opsForStream().size(properties.streamKey()),
+				"acknowledged entries must not accumulate in Redis");
 	}
 
 	@Test
@@ -104,6 +109,8 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 
 		assertEquals(0, handler.attempts());
 		assertEquals(2, pending());
+		assertEquals(2, redis.opsForStream().size(properties.streamKey()),
+				"unprocessed poison messages stay available for inspection");
 	}
 
 	private UUID addMessage() {

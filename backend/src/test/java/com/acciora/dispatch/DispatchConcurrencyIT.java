@@ -8,6 +8,7 @@ import com.acciora.customer.domain.Customer;
 import com.acciora.customer.persistence.CustomerRepository;
 import com.acciora.dispatch.application.DispatchJobClaim;
 import com.acciora.dispatch.application.DispatchJobStore;
+import com.acciora.dispatch.application.DispatchAssignmentService;
 import com.acciora.dispatch.domain.DispatchJob;
 import com.acciora.dispatch.domain.RiderAssignment;
 import com.acciora.dispatch.domain.RiderOffer;
@@ -85,6 +86,7 @@ class DispatchConcurrencyIT extends IntegrationTestSupport {
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private PlatformTransactionManager transactionManager;
 	@Autowired private DispatchJobStore jobStore;
+	@Autowired private DispatchAssignmentService dispatchAssignment;
 	@Autowired private OutboxPublisher outboxPublisher;
 	@Autowired private OutboxProperties outboxProperties;
 	@Autowired private StringRedisTemplate redis;
@@ -284,6 +286,46 @@ class DispatchConcurrencyIT extends IntegrationTestSupport {
 				String.class, fixture.job().getId()));
 		assertTrue(jobStore.releaseForRetry(fixture.job().getId(), newOwner.leaseToken(),
 				now.plusSeconds(5), "RIDER_SELECTION_PENDING", now));
+	}
+
+	@Test
+	void shouldRollBackOfferCreatedByWorkerAfterItsLeaseIsReclaimed() {
+		Fixture fixture = createAcceptedOrderWithOffer(1, Instant.now().plusSeconds(60), null);
+		jdbc.update("DELETE FROM rider_offers WHERE id = ?", fixture.offer().getId());
+		jdbc.update("UPDATE dispatch_jobs SET status = 'PENDING' WHERE id = ?", fixture.job().getId());
+		Instant now = Instant.now();
+		DispatchJobClaim stale = claim(fixture.order().getId(), now).orElseThrow();
+		jdbc.update("UPDATE dispatch_jobs SET lease_until = now() - interval '1 second' WHERE id = ?",
+				fixture.job().getId());
+		DispatchJobClaim owner = claim(fixture.order().getId(), Instant.now()).orElseThrow();
+
+		assertThrows(IllegalStateException.class, () ->
+				dispatchAssignment.createOffer(fixture.order().getId(), fixture.job().getId(), stale.leaseToken()));
+
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM rider_offers WHERE order_id = ?",
+				Integer.class, fixture.order().getId()));
+		assertEquals(owner.leaseToken(), jdbc.queryForObject("SELECT lease_token FROM dispatch_jobs WHERE id = ?",
+				UUID.class, fixture.job().getId()));
+		assertEquals("PROCESSING", jdbc.queryForObject("SELECT status FROM dispatch_jobs WHERE id = ?",
+				String.class, fixture.job().getId()));
+	}
+
+	@Test
+	void shouldRollBackOfferCreatedAfterLeaseExpiresWithoutReplacement() {
+		Fixture fixture = createAcceptedOrderWithOffer(1, Instant.now().plusSeconds(60), null);
+		jdbc.update("DELETE FROM rider_offers WHERE id = ?", fixture.offer().getId());
+		jdbc.update("UPDATE dispatch_jobs SET status = 'PENDING' WHERE id = ?", fixture.job().getId());
+		DispatchJobClaim stale = claim(fixture.order().getId(), Instant.now()).orElseThrow();
+		jdbc.update("UPDATE dispatch_jobs SET lease_until = now() - interval '1 second' WHERE id = ?",
+				fixture.job().getId());
+
+		assertThrows(IllegalStateException.class, () ->
+				dispatchAssignment.createOffer(fixture.order().getId(), fixture.job().getId(), stale.leaseToken()));
+
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM rider_offers WHERE order_id = ?",
+				Integer.class, fixture.order().getId()));
+		assertEquals("PROCESSING", jdbc.queryForObject("SELECT status FROM dispatch_jobs WHERE id = ?",
+				String.class, fixture.job().getId()));
 	}
 
 	@Test

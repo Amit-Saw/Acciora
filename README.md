@@ -1624,11 +1624,11 @@ Provider selection remains subject to runtime compatibility and resource limits.
 | Health endpoint | https://acciora-backend.onrender.com/actuator/health |
 | GitHub repository | https://github.com/Amit-Saw/Acciora |
 
-Deployment is not yet submission-ready: complete the checks below, including deployed SSE,
-full role workflows and workload verification. A one-order deployed delivery smoke test,
-SSE snapshot and live cancellation update, and a focused Gemini tool call have succeeded.
-The free Redis service has no persistence and permits eviction; free-tier cold starts and
-the 200/300-order workloads remain unverified.
+Deployment is not yet submission-ready: full role workflows and deployed workload
+verification remain. On free hosting, the backend spins down after 15 minutes idle
+(about 200-260 seconds to start again), and the free Redis instance has no persistence,
+uses `allkeys-lru` and may restart. Dispatch work that is lost with Redis is recovered
+from PostgreSQL job state; see the Deployment Verification checks below.
 
 ### Deployment Verification
 
@@ -1710,21 +1710,23 @@ AI provider latency is measured separately.
 
 | Metric | Result |
 |---|---|
-| Backend tests | Pending execution |
-| Frontend tests | Pending execution |
-| Integration tests | Pending execution |
-| Concurrency tests | Pending execution |
-| Backend line coverage | Pending measurement |
-| Backend branch coverage | Pending measurement |
-| Frontend coverage | Pending measurement |
-| 200-order simulator | Pending execution |
-| 300-order workload | Pending execution |
-| Double assignments | Pending verification |
-| Capacity violations | Pending verification |
-| Deployment smoke tests | Pending execution |
-| Live AI tool calling | Pending verification |
+| Backend tests | 248 unit tests passed |
+| Frontend tests | 79 tests passed |
+| Integration tests | 264 tests passed against real PostgreSQL and Redis |
+| Concurrency tests | Passed within the integration suite (assignment, capacity, payment, dispatch) |
+| Backend line coverage | 95.05% (JaCoCo gate passed) |
+| Backend branch coverage | 87.26% (JaCoCo gate passed) |
+| Frontend coverage | 91.76% statements, 85.23% branches, 92.06% lines |
+| 200-order simulator | Passed locally: 200/200 delivered in 39.5s, zero integrity violations |
+| 300-order workload | Passed locally: 300/300 delivered, 119.6s submission window, zero integrity violations |
+| Double assignments | 0 in simulator runs; also prevented by a database unique index |
+| Capacity violations | 0 in simulator runs; also verified by concurrency tests |
+| Deployment smoke tests | Passed on Render: one-order payment-to-delivery (12.8s) and SSE snapshot/live update |
+| Live AI tool calling | Passed: Gemini executed `getOrderDetails` against a deployed order |
 
-Update this section using actual reports before project submission.
+Simulator workloads were executed against local infrastructure with real PostgreSQL and
+Redis. Deployed 200/300-order runs were not executed: the free Render backend may spin
+down, and its free Redis has no persistence and evicts under memory pressure.
 
 Do not convert targets into claimed results.
 

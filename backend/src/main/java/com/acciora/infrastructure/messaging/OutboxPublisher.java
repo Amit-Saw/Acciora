@@ -20,6 +20,12 @@ public class OutboxPublisher {
 
 	private static final Set<String> STREAM_EVENT_TYPES = Set.of("DISPATCH_REQUESTED", "ORDER_ACCEPTED");
 
+	private static final int MAX_IDLE_ROUNDS = 3;
+
+	private int idleRounds;
+
+	private int idleSkips;
+
 	private final OutboxEventStore store;
 
 	private final StringRedisTemplate redis;
@@ -38,7 +44,21 @@ public class OutboxPublisher {
 
 	@Scheduled(fixedDelayString = "${acciora.outbox.poll-interval-ms:250}")
 	public void publishPending() {
-		publishBatch();
+		if (idleSkips > 0) {
+			idleSkips--;
+			return;
+		}
+		int published = publishBatch();
+		// Idle backoff (0.5s, 1s, then 2s) cuts database polling on quiet periods;
+		// new events reset it immediately.
+		if (published == 0) {
+			idleRounds = Math.min(idleRounds + 1, MAX_IDLE_ROUNDS);
+			idleSkips = (1 << idleRounds) - 1;
+		}
+		else {
+			idleRounds = 0;
+			idleSkips = 0;
+		}
 	}
 
 	/**

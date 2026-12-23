@@ -17,6 +17,9 @@ redis.call('ZADD', KEYS[5], ARGV[5], ARGV[1])
 -- but unsupported coordinates must never be silently clamped into the GEO index.
 if latitude >= -85.05112878 and latitude <= 85.05112878 then
   redis.call('GEOADD', KEYS[2], ARGV[3], ARGV[2], ARGV[1])
+else
+  -- A fresh out-of-range location must not leave the rider at an old GEO position.
+  redis.call('ZREM', KEYS[2], ARGV[1])
 end
 
 return sequence

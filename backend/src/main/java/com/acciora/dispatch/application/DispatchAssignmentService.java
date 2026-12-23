@@ -96,9 +96,12 @@ public class DispatchAssignmentService {
 		}
 		Instant now = clock.instant();
 		int attemptNumber = store.nextAttemptNumber(dispatchJobId);
-		offers.save(new RiderOffer(job, rider, attemptNumber, candidate.get().distanceMeters(), now,
+		offers.saveAndFlush(new RiderOffer(job, rider, attemptNumber, candidate.get().distanceMeters(), now,
 				now.plusSeconds(properties.offerTtlSeconds())));
-		store.markOfferPending(dispatchJobId, leaseToken, now);
+		if (!store.markOfferPending(dispatchJobId, leaseToken, now)) {
+			// Roll back the offer if another worker took over or this lease expired.
+			throw new IllegalStateException("Dispatch lease is no longer valid");
+		}
 
 		return true;
 	}

@@ -110,14 +110,14 @@ Do not repeatedly reread completed task descriptions.
 | Field | Value |
 |---|---|
 | Active task | ACC-044 |
-| Next task | ACC-044 |
+| Next task | ACC-045 |
 | Current milestone | Deployment and Submission |
 | Last verified task | ACC-043 (deployment preparation) |
-| Last confirmed commit | c530ec7 (backend and frontend CI passed) |
-| Active blocker | B-004 (deployed hosting/SSE and Redis durability); B-005/B-006 remain open |
-| CI status | CI passed for c530ec7 |
-| Deployment status | Frontend and backend live; end-to-end verification incomplete |
-| Owner decision pending | None for foundation |
+| Last confirmed commit | 91bba9a (backend and frontend CI passed) |
+| Active blocker | B-004 (free-tier Redis durability and hosting limits); B-005/B-006 remain open |
+| CI status | CI passed for 91bba9a; audit changes pending commit |
+| Deployment status | Frontend and backend live; audit fixes pending redeployment |
+| Owner decision pending | None (free-tier hosting and key rotation decisions recorded 2026-12-23) |
 
 Update this section when meaningful progress occurs.
 
@@ -1641,7 +1641,8 @@ Progress (2026-12-22):
 - Production frontend configuration: Vercel SPA rewrite (`vercel.json`) so client routes resolve; `VITE_API_BASE_URL` documented for pointing at the deployed backend.
 - Runtime configuration: `spring.data.redis.url` now honours `REDIS_URL`, so a managed Redis URI is usable without code changes. Environment examples already document every required variable; no credential is committed.
 - Database migrations: the full Maven verify applies all Flyway migrations to a fresh PostgreSQL 17 container and passed (245 unit/MockMvc, 251 integration tests). A deployment-specific database was not provisioned.
-- Limitations: hosting provider compatibility and SSE/Redis behavior through a deployed proxy remain B-004 (no deployment target exists yet). Backend CORS support is not implemented; it is required when Vercel and Render are different origins and remains in ACC-044. The proposed providers are unverified selections.
+- Limitations at the time: hosting provider compatibility and SSE/Redis behavior through a deployed proxy remained B-004; CORS was still required for the Vercel/Render split origin.
+- Subsequent ACC-044 verification: CORS was implemented and verified against the Vercel origin; SSE snapshot and live updates passed through Render; `/docs` serves Swagger UI after the security-path fix. The free Render Key Value plan has no persistence and evicts under memory pressure, so the managed-Redis acceptance is only partially demonstrated (B-004).
 
 Scope:
 
@@ -1692,6 +1693,20 @@ Deployment investigation (2026-12-23): Vercel serves the frontend and its produc
 Frontend deployment investigation (2026-12-23): browser registration and login succeeded, but initial protected requests after navigation omitted the JWT and received 401; retry succeeded with the token. A StrictMode routing regression reproduced the navigation-related authentication bridge race. The fix passed lint, typecheck, production build and all 79 frontend tests (91.76% statement coverage). Vercel deployed commit c530ec7; a fresh browser registration, login and restaurant discovery succeeded, with JWTs on the first orders and restaurant requests.
 
 Post-fix smoke: Render commit 2fc1473 completed a one-order payment-to-delivery simulator run in 12.8 seconds with zero simulator-reported integrity violations. Repeating an order idempotency key returned the same order, and the original and duplicate signed webhook returned 200 with the order remaining paid. A post-fix Gemini request executed `getOrderDetails` and returned the actual order status. These checks do not establish the mandatory 200/300-order performance, database-wide integrity, full recovery, or complete four-role browser workflows.
+
+Infrastructure optimization audit (2026-12-23):
+
+- Full Maven verify passed: 248 unit tests, 264 integration tests, coverage gates met (95.05% lines, 87.26% branches).
+- Dispatch lease safety: `DispatchAssignmentService` previously ignored the result of `markOfferPending`, allowing a worker whose lease had expired or been reclaimed to commit an offer. It now flushes the offer, requires a `PROCESSING` lease that is still unexpired (`clock_timestamp()`), and rolls the transaction back otherwise. Two PostgreSQL concurrency tests reproduced the defect before the fix.
+- Stream recovery: pending deliveries had no production recovery caller. `DispatchStreamConsumer.recoverAbandonedMessages` now reclaims deliveries idle beyond the 30-second dispatch lease. `DispatchPendingRecoveryIT` reproduced the unrecovered delivery, then verified automatic reclaim and acknowledgment.
+- Disposable Redis: `RedisLossRecoveryIT` restarts a dedicated Testcontainers Redis (fixed published port), confirms complete data loss, and verifies recovery from authoritative PostgreSQL job state after an expired worker lease, with a fresh rider location, replay-safe acceptance and one active assignment. It also verifies bounded stream trimming.
+- Retention: acknowledged stream entries are deleted; the dispatch stream is trimmed to a configurable maximum (default 10,000) each recovery pass. Trimming is safe because PostgreSQL job state regenerates trimmed signals on later passes.
+- Adaptive polling: dispatch consumption and outbox publication back off from 250 ms to 2 s while idle and reset immediately on work. Idle Redis commands drop roughly eightfold without delaying active dispatch.
+- Polar geospatial: updating a rider to an unsupported Redis GEO latitude now removes the previous GEO entry atomically, preventing a stale eligible position. Dispatch at polar latitudes remains unsupported (B-006).
+- Upstash evaluation: GEO, Streams/consumer groups (TCP), XCLAIM/XAUTOCLAIM, Lua, Pub/Sub and TLS are supported, but the free plan allows 500K commands/month with eventual consistency. At current schedules, idle `XLEN` and `XTRIM` alone would consume roughly 2.8M commands/month if run continuously, so migration is not justified; Render Key Value (no command quota) remains in use.
+- Render free-tier limits: 0.1 CPU/512 MB, spin-down after 15 minutes idle, single instance, ephemeral disk, and a measured 200-260 s application startup. The container JVM measured a 128 MB maximum heap under the 512 MB limit. The free Key Value instance has 25 MB, 50 connections, no persistence and `allkeys-lru`, and may restart or undergo maintenance.
+- Vercel serves the static SPA over HTTPS; its build output calls the Render backend directly for REST and SSE. Neon PostgreSQL remains the durable source; its free plan has storage and compute-hour quotas and scales to zero.
+- Owner decisions (2026-12-23): keep free hosting plans, do not destructively reset the deployed Redis to `noeviction`, and leave the exposed Gemini key unchanged for now. Deployed 200/300-order workloads were therefore not executed.
 
 ### ACC-045 — Final Evaluation and Submission Readiness
 
@@ -1851,9 +1866,9 @@ Update it together with the current execution pointer.
 | ACC-033 | Concurrency verification | P0 | DONE |
 | ACC-034 | Mandatory simulator | P0 | DONE |
 | ACC-035 | Evaluation workload | P0 | DONE |
-| ACC-036 | Backend acceptance | P0 | VERIFIED (local; remote CI pending) |
+| ACC-036 | Backend acceptance | P0 | VERIFIED (local and remote CI) |
 | ACC-037 | Frontend foundation | P0 | DONE |
-| ACC-038 | Customer and restaurant | P0 | VERIFIED (local; remote CI pending) |
+| ACC-038 | Customer and restaurant | P0 | VERIFIED (local and remote CI) |
 | ACC-039 | Rider interface | P0 | DONE |
 | ACC-040 | Tracking interface | P0 | DONE |
 | ACC-041 | AI and administration | P0 | DONE |
@@ -2524,10 +2539,10 @@ Outstanding issues: ACC-030-B live AI blocked on credentials (B-003); B-004/B-00
 |---|---|---|---|
 | B-001 | Docker hello-world result not confirmed | ACC-001 | RESOLVED (hello-world executed successfully, 2026-12-22) |
 | B-002 | Exact dependency compatibility not verified | ACC-001 | RESOLVED (Spring Boot 4.1.4 resolved from Maven Central; Maven Wrapper executes) |
-| B-003 | Live AI model and credentials not verified | ACC-030 | RESOLVED (2026-12-22: live Gemini tool calling verified locally with the real key; model gemini-3.5-flash-lite; deployed verification remains ACC-044) |
-| B-004 | Hosting resource and SSE compatibility not verified | ACC-043 | OPEN |
-| B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN |
-| B-006 | Existing Redis GEO discovery supports latitude only within ±85.05112878°, although full-range location metadata is preserved. Evaluation provisioning accepts full-range coordinates, but dispatch at polar latitudes is not supported; no contract narrowing or polar-dispatch implementation was introduced in ACC-032. | ACC-015 / ACC-036 | OPEN (documented evaluation example uses non-polar coordinates) |
+| B-003 | Live AI model and credentials not verified | ACC-030 | RESOLVED (live Gemini tool calling verified locally and on the deployed backend; model gemini-3.5-flash-lite). The key was exposed in prior session output; the owner deferred rotation on 2026-12-23. |
+| B-004 | Hosting resource and SSE compatibility not verified | ACC-043 / ACC-044 | OPEN (SSE snapshot and live updates verified through Render; free Redis has no persistence and uses allkeys-lru, PostgreSQL-backed recovery is verified, and the owner declined paid plans or a destructive policy reset) |
+| B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN (no additional payload details were provided) |
+| B-006 | Existing Redis GEO discovery supports latitude only within ±85.05112878°, although full-range location metadata is preserved. Evaluation provisioning accepts full-range coordinates, but dispatch at polar latitudes is not supported. | ACC-015 / ACC-036 | OPEN (stale GEO entries are now removed on out-of-range updates; polar dispatch remains unsupported; documented evaluation example uses non-polar coordinates) |
 
 An OPEN verification item does not automatically block unrelated tasks.
 

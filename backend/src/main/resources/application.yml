@@ -54,6 +54,7 @@ acciora:
     radius-km: ${DISPATCH_RADIUS_KM:5}
     candidate-limit: ${DISPATCH_CANDIDATE_LIMIT:50}
     offer-ttl-seconds: ${DISPATCH_OFFER_TTL_SECONDS:30}
+    stream-max-length: ${DISPATCH_STREAM_MAX_LENGTH:10000}
   tracking:
     heartbeat-interval-ms: ${SSE_HEARTBEAT_MS:15000}
     timeout-seconds: ${SSE_TIMEOUT_SECONDS:300}
