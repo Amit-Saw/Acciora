@@ -1741,7 +1741,7 @@ AI provider latency is measured separately.
 | Frontend coverage | 91.76% statements, 85.23% branches, 92.06% lines |
 | 200-order simulator | Passed locally: 200/200 delivered in 39.5s, zero integrity violations |
 | 300-order workload | Passed locally: 300/300 delivered, 119.6s submission window, zero integrity violations |
-| Deployed 200-order workload | Failed on free Render: 93/200 delivered, 99 awaiting assignment, 3 not created after 1929s; 19.9s submission window; 11 failures; zero integrity violations |
+| Deployed 200-order workload | Failed on free Render twice: 93/200 delivered (1929s), then 0/200 after an N+1 optimization (1961s); 19.9s submission window; zero integrity violations |
 | Deployed 300-order workload | Not executed: the free instance could not complete the smaller mandatory workload |
 | Double assignments | 0 in simulator runs; also prevented by a database unique index |
 | Capacity violations | 0 in simulator runs; also verified by concurrency tests |
