@@ -21,6 +21,14 @@ public class DispatchRecoveryScheduler {
 
 	private static final int BATCH = 50;
 
+	/**
+	 * Stop re-signalling while the stream is backed up. The worker drains a
+	 * message per second at best on a free instance, so unbounded signalling
+	 * would starve every new order behind the backlog. Due jobs stay in
+	 * PostgreSQL and are signalled once the queue drains.
+	 */
+	private static final int SIGNAL_BACKLOG_LIMIT = 100;
+
 	private final DispatchJobStore store;
 
 	private final StringRedisTemplate redis;
@@ -49,12 +57,15 @@ public class DispatchRecoveryScheduler {
 	public int recoverOnce() {
 		Instant now = clock.instant();
 		store.recoverExpiredLeases(now);
+		Long streamLength = redis.opsForStream().size(properties.streamKey());
 		int signalled = 0;
-		for (UUID orderId : store.findDueOrderIds(now, BATCH)) {
-			redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(Map.of(
-					"event_id", UUID.randomUUID().toString(), "event_type", "DISPATCH_REQUESTED",
-					"aggregate_id", orderId.toString(), "payload", "{}")));
-			signalled++;
+		if (streamLength == null || streamLength < SIGNAL_BACKLOG_LIMIT) {
+			for (UUID orderId : store.findDueOrderIds(now, BATCH)) {
+				redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(Map.of(
+						"event_id", UUID.randomUUID().toString(), "event_type", "DISPATCH_REQUESTED",
+						"aggregate_id", orderId.toString(), "payload", "{}")));
+				signalled++;
+			}
 		}
 		// Bound Redis memory. Redis is disposable and PostgreSQL holds authoritative
 		// job state, so a trimmed notification is regenerated on a later recovery pass.
