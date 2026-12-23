@@ -90,6 +90,20 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldRecreateConsumerGroupAfterStreamIsDeleted() {
+		addMessage();
+		consumer.poll();
+		assertEquals(1, handler.attempts());
+
+		redis.delete(properties.streamKey());
+		addMessage();
+		consumer.poll();
+
+		assertEquals(2, handler.attempts());
+		assertEquals(0, pending());
+	}
+
+	@Test
 	void shouldNotRecoverWithoutPendingMessages() {
 		addMessage();
 		consumer.poll();
