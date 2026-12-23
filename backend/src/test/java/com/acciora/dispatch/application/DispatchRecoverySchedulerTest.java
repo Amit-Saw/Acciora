@@ -1,6 +1,8 @@
 package com.acciora.dispatch.application;
 
 import com.acciora.infrastructure.messaging.OutboxProperties;
+import com.acciora.infrastructure.observability.PerformanceMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -38,7 +40,8 @@ class DispatchRecoverySchedulerTest {
 		when(redis.opsForStream()).thenReturn(stream);
 		when(stream.size("stream:dispatch")).thenReturn(500L);
 
-		int signalled = new DispatchRecoveryScheduler(store, redis, properties, CLOCK, 10_000).recoverOnce();
+		int signalled = new DispatchRecoveryScheduler(store, redis, properties, CLOCK, 10_000,
+				new PerformanceMetrics(new SimpleMeterRegistry())).recoverOnce();
 
 		assertEquals(0, signalled);
 		verify(store).recoverExpiredLeases(any());
@@ -52,7 +55,8 @@ class DispatchRecoverySchedulerTest {
 		UUID orderId = UUID.randomUUID();
 		when(store.findDueOrderIds(any(), anyInt())).thenReturn(List.of(orderId));
 
-		int signalled = new DispatchRecoveryScheduler(store, redis, properties, CLOCK, 10_000).recoverOnce();
+		int signalled = new DispatchRecoveryScheduler(store, redis, properties, CLOCK, 10_000,
+				new PerformanceMetrics(new SimpleMeterRegistry())).recoverOnce();
 
 		assertEquals(1, signalled);
 		verify(stream).add(any());
