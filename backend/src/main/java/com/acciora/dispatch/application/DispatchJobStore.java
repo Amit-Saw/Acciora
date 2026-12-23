@@ -66,7 +66,8 @@ public class DispatchJobStore {
 				SELECT order_id FROM dispatch_jobs
 				WHERE status IN ('PENDING', 'WAITING_FOR_RIDER')
 				  AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
-				ORDER BY updated_at
+				-- Never-attempted work first: a large retry backlog must not starve new orders.
+				ORDER BY last_attempt_at ASC NULLS FIRST, updated_at
 				LIMIT ?
 				""", (resultSet, index) -> resultSet.getObject("order_id", UUID.class), Timestamp.from(now), limit);
 	}

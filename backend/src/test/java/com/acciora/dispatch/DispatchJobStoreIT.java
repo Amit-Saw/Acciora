@@ -109,6 +109,28 @@ class DispatchJobStoreIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldPrioritiseNeverAttemptedJobsOverRepeatedRetries() {
+		Instant now = Instant.now();
+		jdbc.update("""
+				UPDATE dispatch_jobs SET status = 'WAITING_FOR_RIDER', last_attempt_at = ?,
+				    next_attempt_at = ?, updated_at = ?
+				WHERE id = ?
+				""", java.sql.Timestamp.from(now.minusSeconds(60)), java.sql.Timestamp.from(now.minusSeconds(1)),
+				java.sql.Timestamp.from(now.minusSeconds(120)), job.getId());
+		User buyer = users.save(new User("jobstore-new-buyer@example.com", "hash", Role.CUSTOMER, true));
+		Customer customer = customers.save(new Customer(buyer, "Buyer"));
+		User owner = users.save(new User("jobstore-new-owner@example.com", "hash", Role.RESTAURANT, true));
+		Restaurant restaurant = restaurants.save(new Restaurant(owner, "Kitchen", 21.1, 79.1, null));
+		Order fresh = orders.saveAndFlush(
+				new Order(customer, restaurant, BigDecimal.TEN, "INR", 21.2, 79.2, null));
+		DispatchJob freshJob = jobs.saveAndFlush(new DispatchJob(fresh));
+
+		assertEquals(java.util.List.of(fresh.getId()), store.findDueOrderIds(now, 1),
+				"a never-attempted job must not starve behind repeatedly retried jobs");
+		assertEquals("PENDING", freshJob.getStatus().name());
+	}
+
+	@Test
 	void shouldListOnlyDueJobs() {
 		Instant now = Instant.now();
 		jdbc.update("""
