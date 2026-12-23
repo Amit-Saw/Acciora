@@ -16,6 +16,7 @@ export const defaults = {
 	riderCapacity: null,
 	arrivalRate: null,
 	timeoutSeconds: null,
+	requestTimeoutMs: 20000,
 	locationIntervalMs: 5000,
 	pollIntervalMs: 1000,
 	prepDelayMs: 1500,
@@ -30,8 +31,8 @@ export const defaults = {
 };
 
 const numeric = new Set(["riders", "restaurants", "customers", "orders", "riderCapacity", "arrivalRate",
-	"timeoutSeconds", "locationIntervalMs", "pollIntervalMs", "prepDelayMs", "seed", "ignoreOfferRatio",
-	"offlineRiderRatio", "nearLat", "nearLng"]);
+	"timeoutSeconds", "requestTimeoutMs", "locationIntervalMs", "pollIntervalMs", "prepDelayMs", "seed",
+	"ignoreOfferRatio", "offlineRiderRatio", "nearLat", "nearLng"]);
 const boolean = new Set(["completeDeliveries", "allowRemote", "quiet"]);
 
 /** Parses `--key value` / `--flag` pairs and merges a scenario preset with explicit overrides. */
@@ -86,6 +87,9 @@ function validate(config) {
 	}
 	if (!(config.timeoutSeconds > 0)) {
 		throw new Error("--timeout-seconds must be positive");
+	}
+	if (!(config.requestTimeoutMs > 0)) {
+		throw new Error("--request-timeout-ms must be positive");
 	}
 	if (config.ignoreOfferRatio < 0 || config.ignoreOfferRatio > 1) {
 		throw new Error("--ignore-offer-ratio must be between 0 and 1");

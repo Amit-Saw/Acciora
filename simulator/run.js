@@ -8,7 +8,7 @@ import { Simulation } from "./lib/workflow.js";
 
 const config = loadConfig(process.argv.slice(2));
 const metrics = new Metrics();
-const api = new ApiClient({ baseUrl: config.baseUrl, metrics });
+const api = new ApiClient({ baseUrl: config.baseUrl, metrics, timeoutMs: config.requestTimeoutMs });
 
 console.log(`Acciora simulator: scenario=${config.scenario} target=${config.baseUrl}`);
 console.log(`Expected actors: riders=${config.riders} restaurants=${config.restaurants} customers=${config.customers}`);

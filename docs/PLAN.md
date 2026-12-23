@@ -113,9 +113,9 @@ Do not repeatedly reread completed task descriptions.
 | Next task | ACC-045 |
 | Current milestone | Deployment and Submission |
 | Last verified task | ACC-044 (live deployment) |
-| Last confirmed commit | 87c67c1 (backend and frontend CI passed) |
+| Last confirmed commit | 460e1e9 (backend and frontend CI passed) |
 | Active blocker | B-004 (free-tier Redis durability and hosting limits); B-005/B-006 remain open |
-| CI status | CI passed for 87c67c1 |
+| CI status | CI passed for 460e1e9; acceptance harness changes pending commit |
 | Deployment status | Backend a94f1e5 live (runtime code identical to 87c67c1); frontend 91bba9a live |
 | Owner decision pending | None (free-tier hosting and key rotation decisions recorded 2026-12-23) |
 
@@ -1716,7 +1716,7 @@ Priority: P0
 Dependencies: ACC-044
 Status: IN_PROGRESS
 
-Progress (2026-12-23): deployed backend/frontend are public; `/docs` and health are accessible; a one-order dispatch smoke, SSE snapshot/live update and a real Gemini tool call passed; the repository is public. Outstanding: the mandatory deployed 200/300-order workloads (not run on the free tier by owner decision), browser-level four-role workflows (no credentials for restaurant/rider/admin UI logins), and mobile viewport verification (the browser tooling cannot emulate a device).
+Progress (2026-12-23): deployed backend/frontend are public; `/docs` and health are accessible; a one-order dispatch smoke, SSE snapshot/live update and a real Gemini tool call passed; the repository is public. The deployed 200-order mandatory workload was executed on the warm free instance and failed: 200 submitted (19.9s window), 93 delivered, 99 awaiting assignment, 3 not created, 11 failures, zero integrity violations, 1929s elapsed against an 1800s budget (local baseline: 200/200 in 39.5s). The bottleneck is dispatch/assignment throughput on 0.1 CPU, not order creation or integrity. The 300-order workload was not executed because the same infrastructure failed the smaller mandatory workload without a capacity change. A Playwright mobile-viewport (Pixel 5) acceptance test against the deployed frontend passed: customer registration, login, authenticated restaurant discovery, role-guard denial without a session, both theme directions and no horizontal overflow. Outstanding: browser-level four-role workflows (no credentials for restaurant/rider/admin UI logins).
 
 Scope:
 
@@ -2543,9 +2543,9 @@ Outstanding issues: ACC-030-B live AI blocked on credentials (B-003); B-004/B-00
 |---|---|---|---|
 | B-001 | Docker hello-world result not confirmed | ACC-001 | RESOLVED (hello-world executed successfully, 2026-12-22) |
 | B-002 | Exact dependency compatibility not verified | ACC-001 | RESOLVED (Spring Boot 4.1.4 resolved from Maven Central; Maven Wrapper executes) |
-| B-003 | Live AI model and credentials not verified | ACC-030 | RESOLVED (live Gemini tool calling verified locally and on the deployed backend; model gemini-3.5-flash-lite). The key was exposed in prior session output; the owner deferred rotation on 2026-12-23. |
+| B-003 | Live AI model and credentials not verified | ACC-030 | RESOLVED (live Gemini tool calling verified locally and on the deployed backend; model gemini-3.5-flash-lite). The key was exposed in prior session output; the owner deferred rotation on 2026-12-23, which is recorded as an accepted security risk rather than a resolved issue. |
 | B-004 | Hosting resource and SSE compatibility not verified | ACC-043 / ACC-044 | OPEN (SSE snapshot and live updates verified through Render; free Redis has no persistence and uses allkeys-lru, PostgreSQL-backed recovery is verified, and the owner declined paid plans or a destructive policy reset) |
-| B-005 | Additional evaluator payload details, if available | ACC-036 | OPEN (no additional payload details were provided) |
+| B-005 | Additional evaluator payload details, if available | ACC-036 | EXTERNAL DEPENDENCY (no additional payload details were provided; `docs/API_CONTRACT.md` remains the implemented contract pending evaluator clarification) |
 | B-006 | Existing Redis GEO discovery supports latitude only within ±85.05112878°, although full-range location metadata is preserved. Evaluation provisioning accepts full-range coordinates, but dispatch at polar latitudes is not supported. | ACC-015 / ACC-036 | OPEN (stale GEO entries are now removed on out-of-range updates; polar dispatch remains unsupported; documented evaluation example uses non-polar coordinates) |
 
 An OPEN verification item does not automatically block unrelated tasks.

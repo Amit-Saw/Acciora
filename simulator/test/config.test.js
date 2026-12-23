@@ -20,7 +20,15 @@ test("explicit options override the scenario preset", () => {
 	assert.equal(config.nearLat, 10.5);
 });
 
+test("request timeout is configurable for slow hosting", () => {
+	assert.equal(loadConfig(["--scenario", "smoke", ...secret]).requestTimeoutMs, 20000);
+	assert.equal(loadConfig(["--scenario", "smoke", "--request-timeout-ms", "90000", ...secret])
+		.requestTimeoutMs, 90000);
+});
+
 test("invalid configuration is rejected before any request", () => {
+	assert.throws(() => loadConfig(["--scenario", "smoke", "--request-timeout-ms", "0", ...secret]),
+		/positive/);
 	assert.throws(() => loadConfig(["--scenario", "smoke", "--orders", "-1", ...secret]), /non-negative/);
 	assert.throws(() => loadConfig(["--scenario", "smoke", "--rider-capacity", "0", ...secret]), /positive/);
 	assert.throws(() => loadConfig(["--scenario", "smoke"]), /PAYMENT_WEBHOOK_SECRET/);

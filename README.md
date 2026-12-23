@@ -1630,6 +1630,21 @@ verification remain. On free hosting, the backend spins down after 15 minutes id
 uses `allkeys-lru` and may restart. Dispatch work that is lost with Redis is recovered
 from PostgreSQL job state; see the Deployment Verification checks below.
 
+### Owner Actions and Accepted Risks
+
+- **Credential rotation (deferred by owner, accepted risk):** rotate the Gemini API key
+  only from Google AI Studio: create a replacement key, update Render's `AI_API_KEY`,
+  redeploy, verify one support request, then delete the old key. Do not change
+  `PAYMENT_WEBHOOK_SECRET` unless the evaluator issues a new value; the evaluator and
+  backend must change together. Rotating `JWT_SECRET` invalidates all issued tokens.
+- **Durable hosting (optional):** a paid Render instance removes spin-down and
+  cold-start delays, and a persistent Key Value plan removes eviction and data loss.
+- **Role demo credentials (optional):** browser testing for restaurant, rider and admin
+  needs owner-approved demo accounts; evaluation actors intentionally have no reusable
+  password.
+- **Evaluator clarification (external):** B-005 remains open until the evaluator confirms
+  any payload details beyond `docs/API_CONTRACT.md`.
+
 ### Deployment Verification
 
 Before submission, verify:
@@ -1644,6 +1659,13 @@ Before submission, verify:
 - Actual AI tool calling.
 - Frontend-to-backend connectivity.
 - Required evaluator workload.
+
+Browser acceptance runs with Playwright against the deployed frontend:
+
+```bash
+cd frontend
+npm run test:e2e
+```
 
 Free-tier sleeping behavior, connection limits, and memory restrictions must be evaluated before relying on a hosting provider.
 
@@ -1719,9 +1741,12 @@ AI provider latency is measured separately.
 | Frontend coverage | 91.76% statements, 85.23% branches, 92.06% lines |
 | 200-order simulator | Passed locally: 200/200 delivered in 39.5s, zero integrity violations |
 | 300-order workload | Passed locally: 300/300 delivered, 119.6s submission window, zero integrity violations |
+| Deployed 200-order workload | Failed on free Render: 93/200 delivered, 99 awaiting assignment, 3 not created after 1929s; 19.9s submission window; 11 failures; zero integrity violations |
+| Deployed 300-order workload | Not executed: the free instance could not complete the smaller mandatory workload |
 | Double assignments | 0 in simulator runs; also prevented by a database unique index |
 | Capacity violations | 0 in simulator runs; also verified by concurrency tests |
 | Deployment smoke tests | Passed on Render: one-order payment-to-delivery (12.8s) and SSE snapshot/live update |
+| Deployed browser acceptance | Customer role at a Pixel 5 viewport passed with Playwright: registration, login, discovery, role guard, both themes, no horizontal overflow |
 | Live AI tool calling | Passed: Gemini executed `getOrderDetails` against a deployed order |
 
 Simulator workloads were executed against local infrastructure with real PostgreSQL and
