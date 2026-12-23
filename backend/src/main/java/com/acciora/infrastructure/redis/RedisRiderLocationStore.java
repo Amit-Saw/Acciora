@@ -30,7 +30,7 @@ import java.util.UUID;
 @Component
 public class RedisRiderLocationStore implements RiderLocationStore {
 
-	private static final DefaultRedisScript<Long> UPDATE_SCRIPT = loadScript("redis/rider-location-update.lua");
+	private static final DefaultRedisScript<List> UPDATE_SCRIPT = loadListScript("redis/rider-location-update.lua");
 
 	private static final DefaultRedisScript<List> CLEANUP_SCRIPT = loadListScript("redis/rider-location-cleanup.lua");
 
@@ -48,17 +48,34 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 
 	@Override
 	public long update(UUID riderId, double latitude, double longitude, Instant clientTimestamp, Duration freshness) {
+		return updateAndReturn(riderId, latitude, longitude, clientTimestamp, freshness)
+				.map(RiderLocation::sequence)
+				.orElse(0L);
+	}
+
+	@Override
+	public Optional<RiderLocation> updateAndReturn(UUID riderId, double latitude, double longitude,
+			Instant clientTimestamp, Duration freshness) {
 		validateCoordinates(latitude, longitude);
 		if (freshness.isNegative() || freshness.isZero()) {
 			throw new IllegalArgumentException("Freshness duration must be positive");
 		}
-		Long sequence = redis.execute(UPDATE_SCRIPT,
+		long serverMillis = clock.millis();
+		List<?> result = redis.execute(UPDATE_SCRIPT,
 				List.of(locationKey(riderId), geoKey(), sequenceKey(riderId), freshKey(riderId), lastSeenKey()),
 				riderId.toString(), Double.toString(latitude), Double.toString(longitude),
-				clientTimestamp == null ? "" : clientTimestamp.toString(), Long.toString(clock.millis()),
+				clientTimestamp == null ? "" : clientTimestamp.toString(), Long.toString(serverMillis),
 				Long.toString(freshness.toMillis()));
-
-		return sequence == null ? 0 : sequence;
+		if (result == null || result.isEmpty()) {
+			return Optional.empty();
+		}
+		long sequence = Long.parseLong(result.get(0).toString());
+		if (sequence == 0) {
+			return Optional.empty();
+		}
+		long committedMillis = result.size() > 1 ? Long.parseLong(result.get(1).toString()) : serverMillis;
+		return Optional.of(new RiderLocation(riderId, latitude, longitude,
+				Instant.ofEpochMilli(committedMillis), sequence));
 	}
 
 	@Override
@@ -147,18 +164,6 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 
 	private String lastSeenKey() {
 		return prefix() + "riders:last-seen";
-	}
-
-	private static DefaultRedisScript<Long> loadScript(String resource) {
-		try (var input = new ClassPathResource(resource).getInputStream()) {
-			DefaultRedisScript<Long> script = new DefaultRedisScript<>();
-			script.setScriptText(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-			script.setResultType(Long.class);
-			return script;
-		}
-		catch (IOException exception) {
-			throw new UncheckedIOException("Rider location script is unavailable", exception);
-		}
 	}
 
 	private static DefaultRedisScript<List> loadListScript(String resource) {

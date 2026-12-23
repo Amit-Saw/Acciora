@@ -16,6 +16,16 @@ public interface RiderLocationStore {
 	 */
 	long update(UUID riderId, double latitude, double longitude, Instant clientTimestamp, Duration freshness);
 
+	/**
+	 * Atomically stores the latest rider location and returns the committed location
+	 * metadata without issuing a follow-up read, or empty when rejected as stale.
+	 */
+	default Optional<RiderLocation> updateAndReturn(UUID riderId, double latitude, double longitude,
+			Instant clientTimestamp, Duration freshness) {
+		long sequence = update(riderId, latitude, longitude, clientTimestamp, freshness);
+		return sequence == 0 ? Optional.empty() : find(riderId);
+	}
+
 	Optional<RiderLocation> find(UUID riderId);
 
 	List<NearbyRider> findNearby(double latitude, double longitude, double radiusKm, int limit);

@@ -17,6 +17,57 @@ public interface RiderOfferRepository extends JpaRepository<RiderOffer, UUID> {
 
 	boolean existsByOrderIdAndStatus(UUID orderId, OfferStatus status);
 
+	interface OwnedActionableOfferRow {
+
+		UUID getRiderId();
+
+		UUID getOfferId();
+
+		UUID getOrderId();
+
+		UUID getRestaurantId();
+
+		OfferStatus getOfferStatus();
+
+		Double getDistanceMeters();
+
+		Instant getCreatedAt();
+
+		Instant getExpiresAt();
+
+		Double getPickupLat();
+
+		Double getPickupLng();
+
+	}
+
+	/**
+	 * Combines rider ownership validation with actionable offer lookup in one query.
+	 * Returns zero rows when the rider is missing or owned by another user; returns one
+	 * row with a null offerId when the authorized rider has no actionable offers.
+	 */
+	@Query("""
+			select r.id as riderId,
+			       o.id as offerId,
+			       ord.id as orderId,
+			       ord.restaurant.id as restaurantId,
+			       o.status as offerStatus,
+			       o.distanceMeters as distanceMeters,
+			       o.createdAt as createdAt,
+			       o.expiresAt as expiresAt,
+			       ord.pickupLatitude as pickupLat,
+			       ord.pickupLongitude as pickupLng
+			from Rider r
+			left join RiderOffer o on o.rider.id = r.id
+			     and o.status = com.acciora.dispatch.domain.OfferStatus.PENDING
+			     and o.expiresAt > :now
+			left join o.order ord
+			where r.id = :riderId and r.user.id = :userId
+			order by o.createdAt asc, o.id asc
+			""")
+	List<OwnedActionableOfferRow> findOwnedActionableOffers(@Param("userId") UUID userId,
+			@Param("riderId") UUID riderId, @Param("now") Instant now);
+
 	@Query("""
 			select o from RiderOffer o
 			join fetch o.order

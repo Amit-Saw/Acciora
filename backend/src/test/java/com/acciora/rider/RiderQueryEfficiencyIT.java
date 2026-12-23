@@ -92,7 +92,7 @@ class RiderQueryEfficiencyIT extends IntegrationTestSupport {
 	}
 
 	@Test
-	void shouldReadActionableOffersWithoutLazyLoading() throws Exception {
+	void shouldReadActionableOffersWithinOneStatement() throws Exception {
 		Statistics statistics = statistics();
 		statistics.clear();
 
@@ -100,7 +100,7 @@ class RiderQueryEfficiencyIT extends IntegrationTestSupport {
 						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk());
 
-		assertTrue(statistics.getPrepareStatementCount() <= 2,
+		assertTrue(statistics.getPrepareStatementCount() <= 1,
 				"offer statements=" + statistics.getPrepareStatementCount());
 	}
 
