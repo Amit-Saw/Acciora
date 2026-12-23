@@ -14,7 +14,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
-import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Set;
@@ -22,8 +21,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Import(DispatchPendingRecoveryIT.HandlerConfiguration.class)
 @TestPropertySource(properties = {
@@ -44,19 +43,24 @@ class DispatchPendingRecoveryIT extends IntegrationTestSupport {
 				"event_id", eventId.toString(), "event_type", "DISPATCH_REQUESTED",
 				"aggregate_id", UUID.randomUUID().toString(), "payload", "{}")));
 
+		// The startup scheduler may already have consumed an idle round; this test starts active.
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleSkips", 0);
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleRounds", 0);
 		consumer.poll();
-		assertEquals(0, consumer.recoverPending(Duration.ofSeconds(30)),
+		assertEquals(1, handler.attempts.get());
+		consumer.recoverAbandonedMessages();
+		assertTrue(handler.effects.isEmpty(),
 				"a fresh delivery must not be reclaimed while its worker may still hold a lease");
 		// Age the isolated pending entry beyond the production lease, without a 30-second sleep.
 		redis.execute((RedisCallback<Object>) connection -> connection.execute("XCLAIM",
 				bytes(properties.streamKey()), bytes(DispatchStreamConsumer.GROUP), bytes("abandoned-worker"),
 				bytes("0"), bytes(recordId.getValue()), bytes("IDLE"), bytes("31000"), bytes("JUSTID")));
 
-		await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-			assertEquals(Set.of(eventId), handler.effects);
-			assertEquals(0, redis.opsForStream().pending(properties.streamKey(), DispatchStreamConsumer.GROUP)
-					.getTotalPendingMessages());
-		});
+		consumer.recoverAbandonedMessages();
+
+		assertEquals(Set.of(eventId), handler.effects);
+		assertEquals(0, redis.opsForStream().pending(properties.streamKey(), DispatchStreamConsumer.GROUP)
+				.getTotalPendingMessages());
 		assertEquals(2, handler.attempts.get());
 	}
 
