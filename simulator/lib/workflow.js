@@ -29,7 +29,7 @@ export class Simulation {
 			rejectedOffers: 0,
 			maxObservedActive: 0
 		}]));
-		this.offers = { observed: 0, accepted: 0, rejected: 0, ignored: 0 };
+		this.offers = { observed: 0, accepted: 0, rejected: 0, ignored: 0, stale: 0 };
 		this.unexpectedErrors = [];
 		this.capacityViolations = 0;
 		this.counterInconsistencies = 0;
@@ -224,6 +224,14 @@ export class Simulation {
 			}
 			this.handledOffers.add(offer.offer_id);
 			this.offers.observed++;
+			// The shared evaluation database retains unfinished orders from earlier
+			// runs. Accepting their offers would consume capacity without delivering
+			// anything this run can account for, so leave them to expire.
+			const order = this.orders.get(offer.order_id);
+			if (!order) {
+				this.offers.stale++;
+				continue;
+			}
 			if (rider.ignoring) {
 				this.offers.ignored++;
 				continue;
@@ -242,14 +250,11 @@ export class Simulation {
 				if (accepted.body.active_assignments > accepted.body.capacity) {
 					this.capacityViolations++;
 				}
-				const order = this.orders.get(offer.order_id);
-				if (order) {
-					order.assigned = true;
-					this.assignedCount++;
-					order.assignmentIds.add(accepted.body.assignment_id);
-					if (this.config.completeDeliveries) {
-						this.track(this.deliverOrder(order, rider));
-					}
+				order.assigned = true;
+				this.assignedCount++;
+				order.assignmentIds.add(accepted.body.assignment_id);
+				if (this.config.completeDeliveries) {
+					this.track(this.deliverOrder(order, rider));
 				}
 			}
 			catch (error) {
