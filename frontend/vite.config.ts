@@ -3,13 +3,15 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+declare const process: { env: { VITE_DEV_API_TARGET?: string } };
+
 export default defineConfig({
 	plugins: [react(), tailwindcss()],
 	server: {
 		// Same-origin development: the browser never needs cross-origin access.
 		proxy: {
-			"/api": { target: "http://localhost:8080", changeOrigin: true },
-			"/actuator": { target: "http://localhost:8080", changeOrigin: true }
+			"/api": { target: process.env.VITE_DEV_API_TARGET ?? "http://localhost:8080", changeOrigin: true },
+			"/actuator": { target: process.env.VITE_DEV_API_TARGET ?? "http://localhost:8080", changeOrigin: true }
 		}
 	},
 	test: {
