@@ -8,15 +8,15 @@ import com.acciora.dispatch.persistence.DispatchJobRepository;
 import com.acciora.dispatch.persistence.RiderOfferRepository;
 import com.acciora.order.domain.Order;
 import com.acciora.order.domain.OrderStatus;
+import com.acciora.order.domain.PaymentStatus;
 import com.acciora.order.persistence.OrderRepository;
-import com.acciora.restaurant.domain.Restaurant;
 import com.acciora.rider.application.RiderEligibilityService;
 import com.acciora.rider.domain.Rider;
 import com.acciora.rider.location.NearbyRider;
 import com.acciora.rider.persistence.RiderRepository;
 import com.acciora.shared.error.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -44,9 +44,11 @@ public class DispatchAssignmentService {
 
 	private final Clock clock;
 
+	private final TransactionTemplate transactions;
+
 	public DispatchAssignmentService(OrderRepository orders, DispatchJobRepository jobs,
 			RiderOfferRepository offers, RiderRepository riders, RiderEligibilityService eligibility,
-			DispatchJobStore store, DispatchProperties properties, Clock clock) {
+			DispatchJobStore store, DispatchProperties properties, Clock clock, TransactionTemplate transactions) {
 		this.orders = orders;
 		this.jobs = jobs;
 		this.offers = offers;
@@ -55,6 +57,7 @@ public class DispatchAssignmentService {
 		this.store = store;
 		this.properties = properties;
 		this.clock = clock;
+		this.transactions = transactions;
 	}
 
 	/**
@@ -63,22 +66,16 @@ public class DispatchAssignmentService {
 	 *
 	 * @return true when an offer exists for the order afterwards
 	 */
-	@Transactional
 	public boolean createOffer(UUID orderId, UUID dispatchJobId, UUID leaseToken) {
 		Order order = orders.findById(orderId)
 				.orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND",
 						"The requested order does not exist."));
-		// M4.2: dispatch only for verified paid orders that the restaurant accepted.
-		if (order.getPaymentStatus() != com.acciora.order.domain.PaymentStatus.PAID
-				|| (order.getStatus() != OrderStatus.ACCEPTED && order.getStatus() != OrderStatus.READY)) {
+		if (!isDispatchable(order)) {
 			return false;
 		}
-		DispatchJob job = jobs.findById(dispatchJobId)
-				.orElseThrow(() -> new IllegalStateException("Dispatch job is missing."));
 		if (offers.existsByOrderIdAndStatus(orderId, OfferStatus.PENDING)) {
 			return true; // a concurrent attempt already created the actionable offer
 		}
-		Restaurant restaurant = order.getRestaurant();
 		List<NearbyRider> candidates = eligibility.eligibleNearbyRiders(order.getPickupLatitude(),
 				order.getPickupLongitude(), properties.radiusKm(), properties.candidateLimit());
 		Set<UUID> attempted = Set.copyOf(store.attemptedRiderIds(dispatchJobId));
@@ -88,7 +85,27 @@ public class DispatchAssignmentService {
 		if (candidate.isEmpty()) {
 			return false;
 		}
-		Rider rider = riders.findById(candidate.get().riderId())
+		NearbyRider selected = candidate.get();
+		return transactions.execute(status -> createOfferInTransaction(orderId, dispatchJobId, leaseToken, selected));
+	}
+
+	private boolean createOfferInTransaction(UUID orderId, UUID dispatchJobId, UUID leaseToken,
+			NearbyRider candidate) {
+		Order order = orders.findById(orderId)
+				.orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND",
+						"The requested order does not exist."));
+		if (!isDispatchable(order)) {
+			return false;
+		}
+		DispatchJob job = jobs.findByIdForUpdate(dispatchJobId)
+				.orElseThrow(() -> new IllegalStateException("Dispatch job is missing."));
+		if (!job.getOrder().getId().equals(orderId)) {
+			throw new IllegalStateException("Dispatch job does not belong to the requested order.");
+		}
+		if (offers.existsByOrderIdAndStatus(orderId, OfferStatus.PENDING)) {
+			return true;
+		}
+		Rider rider = riders.findById(candidate.riderId())
 				.orElseThrow(() -> new IllegalStateException("Eligible rider is missing."));
 		// Revalidate durable eligibility after the Redis read.
 		if (!rider.isEnabled() || !rider.isAvailable() || rider.getActiveAssignments() >= rider.getCapacity()) {
@@ -96,7 +113,7 @@ public class DispatchAssignmentService {
 		}
 		Instant now = clock.instant();
 		int attemptNumber = store.nextAttemptNumber(dispatchJobId);
-		offers.saveAndFlush(new RiderOffer(job, rider, attemptNumber, candidate.get().distanceMeters(), now,
+		offers.saveAndFlush(new RiderOffer(job, rider, attemptNumber, candidate.distanceMeters(), now,
 				now.plusSeconds(properties.offerTtlSeconds())));
 		if (!store.markOfferPending(dispatchJobId, leaseToken, now)) {
 			// Roll back the offer if another worker took over or this lease expired.
@@ -104,5 +121,11 @@ public class DispatchAssignmentService {
 		}
 
 		return true;
+	}
+
+	private static boolean isDispatchable(Order order) {
+		// Dispatch only verified paid orders accepted or marked ready by the restaurant.
+		return order.getPaymentStatus() == PaymentStatus.PAID
+				&& (order.getStatus() == OrderStatus.ACCEPTED || order.getStatus() == OrderStatus.READY);
 	}
 }

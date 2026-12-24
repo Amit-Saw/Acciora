@@ -9,8 +9,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,6 +22,7 @@ class OutboxPublisherIT extends IntegrationTestSupport {
 	@Autowired private OutboxProperties properties;
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private TransactionTemplate transactions;
+	@Autowired private OutboxEventStore store;
 
 	private UUID orderId;
 	private UUID customerId;
@@ -142,6 +143,54 @@ class OutboxPublisherIT extends IntegrationTestSupport {
 
 		assertEquals("PUBLISHED", status(eventId));
 		assertEquals(1, streamSize());
+	}
+
+	@Test
+	void batchPublishUpdateMustRespectEachEventsLeaseToken() {
+		UUID first = insertEvent("DISPATCH_REQUESTED");
+		UUID second = insertEvent("ORDER_READY");
+		UUID leaseToken = UUID.randomUUID();
+		Instant now = Instant.now();
+		List<OutboxEvent> claimed = store.claimBatch(leaseToken, now, now.plusSeconds(30), 10);
+		assertEquals(2, claimed.size());
+		assertTrue(claimed.stream().map(OutboxEvent::id).toList().containsAll(List.of(first, second)));
+
+		OutboxEvent fencedEvent = claimed.getFirst();
+		UUID replacementToken = UUID.randomUUID();
+		jdbc.update("UPDATE outbox_events SET lease_token = ? WHERE id = ?", replacementToken, fencedEvent.id());
+
+		int marked = store.markPublishedBatch(claimed.stream().map(OutboxEvent::id).toList(), leaseToken, now);
+
+		assertEquals(1, marked);
+		UUID stillOwnedEventId = claimed.stream().map(OutboxEvent::id)
+				.filter(id -> !id.equals(fencedEvent.id())).findFirst().orElseThrow();
+		assertEquals("PUBLISHED", status(stillOwnedEventId));
+		assertEquals("PROCESSING", status(fencedEvent.id()));
+		assertEquals(replacementToken, jdbc.queryForObject(
+				"SELECT lease_token FROM outbox_events WHERE id = ?", UUID.class, fencedEvent.id()));
+	}
+
+	@Test
+	void emptyPublishedBatchShouldNotIssueAnUpdate() {
+		assertEquals(0, store.markPublishedBatch(List.of(), UUID.randomUUID(), Instant.now()));
+	}
+
+	@Test
+	void failedEventUpdateMustRespectLeaseOwnership() {
+		UUID eventId = insertEvent("DISPATCH_REQUESTED");
+		UUID activeLeaseToken = UUID.randomUUID();
+		jdbc.update("""
+				UPDATE outbox_events
+				SET status = 'PROCESSING', lease_token = ?, lease_until = now() + interval '1 minute'
+				WHERE id = ?
+				""", activeLeaseToken, eventId);
+
+		boolean marked = store.markFailed(eventId, UUID.randomUUID(), Instant.now(), "stale worker");
+
+		assertFalse(marked);
+		assertEquals("PROCESSING", status(eventId));
+		assertEquals(activeLeaseToken,
+				jdbc.queryForObject("SELECT lease_token FROM outbox_events WHERE id = ?", UUID.class, eventId));
 	}
 
 	private UUID insertEvent(String eventType) {

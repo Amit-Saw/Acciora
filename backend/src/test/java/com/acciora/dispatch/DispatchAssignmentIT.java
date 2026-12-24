@@ -134,6 +134,12 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 
 		assertFalse(assignment.createOffer(placed.getId(), placedJob.getId(), leaseToken));
 		assertEquals(0, offers.count());
+
+		placed.confirmPayment(Instant.now());
+		orders.saveAndFlush(placed);
+
+		assertFalse(assignment.createOffer(placed.getId(), placedJob.getId(), leaseToken));
+		assertEquals(0, offers.count());
 	}
 
 	@Test
