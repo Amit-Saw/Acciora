@@ -1,4 +1,50 @@
-# Acciora on Altare (Docker App)
+# Acciora on Altare
+
+> Current deployment uses an Altare native Ubuntu sandbox, not the Docker App
+> workflow below. The Docker App route remains documented as an unprovisioned
+> alternative and is blocked by registry package permissions.
+
+## Verified native sandbox candidate
+
+The isolated candidate `acciora-production` runs Ubuntu 24.04 in Dallas with
+native Redis 7 and the Java 25 runtime. Its public HTTPS endpoint is
+`https://acciora-api.go.altare.global`, forwarding to backend allocation port
+28683. Redis data is stored under `/opt/acciora/redis-data`; the backend,
+environment file, and supervisor are under `/opt/acciora/`.
+
+This candidate is **not approved for production cutover**. Its account pool was
+raised at no cost from 120% to 125% CPU (1.25 cores); the candidate is currently
+at that 125% allocation. On a one-day, isolated child branch of the existing
+Neon project, the clean 300-order evaluation workload passed (300/300 delivered,
+zero missed heartbeat deadlines, zero HTTP failures and zero integrity
+violations). The clean 200-order mandatory workload delivered 200/200 with zero
+HTTP/integrity failures but missed 85 strict heartbeat deadlines, so ACC-045
+remains blocked. The isolated branch was not used for production and the
+candidate was returned to the parent database URL with evaluation mode disabled.
+Render and Vercel remain unchanged.
+
+### Free CPU ceiling and Bolt options
+
+The Altare console confirmed this account's Always Free pool is 125% CPU, with
+all 125% assigned to this app after the no-cost allocation change. The current
+platform resource page documents a 150% Free pool, while the account dashboard
+and the Altare help article show 125%; use the account dashboard as the effective
+limit for this existing team.
+
+Official prices are 148.5 Bolts per permanent +50% CPU upgrade. Reaching a
+200% app allocation from the current 125% pool requires two upgrades (297 Bolts
+total, creating a 225% pool and leaving 25% unassigned). The team balance is
+138.75 Bolts, 158.25 short. No purchase or payment method was used. Altare
+documents free daily rewards of 13.33–20 Bolts and AFK earnings of up to 30
+Bolts/day; reaching 297 solely from the current balance therefore takes at
+least four days even at the documented maximum daily earn rate.
+
+Official references:
+
+- [Altare resources and limits](https://docs.altare.gg/platform/resources)
+- [Altare Bolts and store prices](https://docs.altare.gg/platform/bolts)
+- [Daily rewards](https://altare.gg/en/help/billing/daily-rewards-and-streaks)
+- [Free Bolt earning](https://altare.gg/en/help/billing/earn-free-credits)
 
 Altare Docker Apps run **one** `linux/amd64` image with one port, an optional
 persistent data folder, encrypted variables and automatic HTTPS. Docker

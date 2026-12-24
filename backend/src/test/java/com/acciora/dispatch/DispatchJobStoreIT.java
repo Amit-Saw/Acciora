@@ -143,4 +143,18 @@ class DispatchJobStoreIT extends IntegrationTestSupport {
 
 		assertEquals(java.util.List.of(order.getId()), store.findDueOrderIds(now, 10));
 	}
+
+	@Test
+	void shouldNotClaimWaitingJobBeforeItsRetryTimeEvenWhenDuplicateSignalArrives() {
+		Instant now = Instant.now();
+		jdbc.update("""
+				UPDATE dispatch_jobs
+				SET status = 'WAITING_FOR_RIDER', next_attempt_at = ?
+				WHERE id = ?
+				""", java.sql.Timestamp.from(now.plusSeconds(30)), job.getId());
+
+		assertTrue(store.claim(order.getId(), UUID.randomUUID(), now, now.plusSeconds(30)).isEmpty());
+		assertEquals(0, jdbc.queryForObject("SELECT attempt_count FROM dispatch_jobs WHERE id = ?",
+				Integer.class, job.getId()));
+	}
 }

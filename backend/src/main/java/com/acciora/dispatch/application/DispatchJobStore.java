@@ -28,7 +28,9 @@ public class DispatchJobStore {
 				SET status = 'PROCESSING', lease_token = ?, lease_until = ?,
 				    attempt_count = attempt_count + 1, last_attempt_at = ?, updated_at = ?
 				WHERE order_id = ?
-				  AND (status IN ('PENDING', 'WAITING_FOR_RIDER')
+				  AND (status = 'PENDING'
+				       OR (status = 'WAITING_FOR_RIDER'
+				           AND (next_attempt_at IS NULL OR next_attempt_at <= ?))
 				       OR (status = 'PROCESSING' AND lease_until < ?))
 				RETURNING id, order_id, attempt_count, lease_token
 				""",
@@ -36,7 +38,7 @@ public class DispatchJobStore {
 						resultSet.getObject("order_id", UUID.class), resultSet.getInt("attempt_count"),
 						resultSet.getObject("lease_token", UUID.class)),
 				leaseToken, Timestamp.from(leaseUntil), Timestamp.from(now), Timestamp.from(now), orderId,
-				Timestamp.from(now)).stream().findFirst();
+				Timestamp.from(now), Timestamp.from(now)).stream().findFirst();
 	}
 
 	/**
