@@ -1645,6 +1645,24 @@ from PostgreSQL job state; see the Deployment Verification checks below.
 - **Evaluator clarification (external):** B-005 remains open until the evaluator confirms
   any payload details beyond `docs/API_CONTRACT.md`.
 
+### Isolated InstaBox Candidate (Blocked on Card Gate)
+
+`deployment/instabox/` prepares the same isolated candidate on an InstaBox Free
+machine (fixed 4 vCPU / 8 GiB / 20 GiB persistent `/data`): backend plus a
+private, authenticated local Redis (AOF `everysec`, hourly RDB, `noeviction`),
+published natively as `instabox port publish acciara-backend 8080` — no Caddy,
+tunnel or custom domain. See `deployment/instabox/README.md` for the full
+procedure, lifecycle limits (30 min idle pause; max-run 120→480 min with use,
+5–20 min first cooldown) and validation sequence.
+
+Verified 2026-12-24 against the signed-in dashboard: Free plan, 0 of 1
+machines, but machine creation is refused until a card is added ("Add a card
+before you create a sandbox on the free plan … no charge", the InstaBox
+free-plan card check for accounts created after 2026-12-23). No card was
+submitted. The owner action is to add the card at
+https://dashboard.instabox.sh/card, after which steps 1–8 of the runbook run
+unchanged. Cost remains $0 on Free.
+
 ### Isolated OCI Always Free Candidate (Not Deployed)
 
 `deployment/oci/compose.yaml` prepares an ARM64 backend, private Redis 8.2
