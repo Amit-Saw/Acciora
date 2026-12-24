@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,8 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -102,6 +105,21 @@ class RiderQueryEfficiencyIT extends IntegrationTestSupport {
 
 		assertTrue(statistics.getPrepareStatementCount() <= 1,
 				"offer statements=" + statistics.getPrepareStatementCount());
+	}
+
+	@Test
+	void shouldAuthorizeHeartbeatWithOneDatabaseStatement() throws Exception {
+		Statistics statistics = statistics();
+		statistics.clear();
+
+		mvc.perform(post("/api/riders/{id}/location", rider.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"lat\":21.1458,\"lng\":79.0882}"))
+				.andExpect(status().isOk());
+
+		assertEquals(1, statistics.getPrepareStatementCount(),
+				"heartbeat statements=" + statistics.getPrepareStatementCount());
 	}
 
 	private Statistics statistics() {

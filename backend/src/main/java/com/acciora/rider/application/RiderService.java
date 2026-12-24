@@ -49,14 +49,22 @@ public class RiderService {
 	}
 
 	public RiderLocationResponse updateLocation(Jwt jwt, UUID riderId, RiderLocationRequest request) {
-		UUID userId = UUID.fromString(jwt.getSubject());
-		long ownershipStart = System.nanoTime();
-		boolean owned = riders.existsByIdAndUserId(riderId, userId);
-		metrics.recordDbQuery("rider_ownership", System.nanoTime() - ownershipStart);
-		if (!owned) {
+		String subject = jwt.getSubject();
+		if (subject == null || !riderId.toString().equals(jwt.getClaimAsString("actor_id"))) {
 			throw notFound();
 		}
-		// Database connection is already returned before any Redis network I/O executes.
+		UUID userId;
+		try {
+			userId = UUID.fromString(subject);
+		} catch (IllegalArgumentException exception) {
+			throw notFound();
+		}
+		long ownershipStart = System.nanoTime();
+		boolean activeOwner = riders.existsByIdAndEnabledTrueAndUser_IdAndUser_EnabledTrue(riderId, userId);
+		metrics.recordDbQuery("rider_ownership", System.nanoTime() - ownershipStart);
+		if (!activeOwner) {
+			throw notFound();
+		}
 		long redisStart = System.nanoTime();
 		RiderLocation updated = locations.updateAndReturn(riderId, request.lat(), request.lng(), request.timestamp(),
 				Duration.ofSeconds(properties.offlineThresholdSeconds()))

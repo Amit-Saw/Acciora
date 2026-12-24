@@ -10,9 +10,11 @@ import org.springframework.data.geo.GeoResult;
 import org.springframework.data.geo.GeoResults;
 import org.springframework.data.geo.Metrics;
 import org.springframework.data.redis.connection.RedisGeoCommands;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.domain.geo.GeoReference;
+import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -102,11 +104,26 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 		if (results == null) {
 			return riders;
 		}
-		for (GeoResult<RedisGeoCommands.GeoLocation<String>> result : results) {
-			UUID riderId = UUID.fromString(result.getContent().getName());
-			// GEO membership does not imply freshness: verify the marker independently.
-			if (Boolean.TRUE.equals(redis.hasKey(freshKey(riderId)))) {
-				riders.add(new NearbyRider(riderId, result.getDistance().getValue()));
+		List<GeoResult<RedisGeoCommands.GeoLocation<String>>> candidates = results.getContent();
+		if (candidates.isEmpty()) {
+			return riders;
+		}
+		RedisSerializer<String> serializer = redis.getStringSerializer();
+		List<Object> freshMarkers = redis.executePipelined((RedisCallback<Object>) connection -> {
+			for (GeoResult<RedisGeoCommands.GeoLocation<String>> candidate : candidates) {
+				UUID riderId = UUID.fromString(candidate.getContent().getName());
+				connection.keyCommands().exists(serializer.serialize(freshKey(riderId)));
+			}
+			return null;
+		});
+		if (freshMarkers.size() != candidates.size()) {
+			throw new IllegalStateException("Redis freshness pipeline returned an unexpected result count");
+		}
+		for (int index = 0; index < candidates.size(); index++) {
+			if (Boolean.TRUE.equals(freshMarkers.get(index))) {
+				GeoResult<RedisGeoCommands.GeoLocation<String>> candidate = candidates.get(index);
+				UUID riderId = UUID.fromString(candidate.getContent().getName());
+				riders.add(new NearbyRider(riderId, candidate.getDistance().getValue()));
 			}
 		}
 		return riders;

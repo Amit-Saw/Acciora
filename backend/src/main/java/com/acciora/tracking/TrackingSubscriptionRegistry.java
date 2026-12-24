@@ -62,6 +62,10 @@ public class TrackingSubscriptionRegistry {
 		return subscriptions.getOrDefault(orderId, Map.of()).size();
 	}
 
+	public boolean hasSubscribers() {
+		return !subscriptions.isEmpty();
+	}
+
 	public Map<UUID, List<SseEmitter>> expiredSubscriptions(Instant now) {
 		Map<UUID, List<SseEmitter>> expired = new LinkedHashMap<>();
 		subscriptions.forEach((orderId, emitters) -> emitters.forEach((emitter, expiresAt) -> {
