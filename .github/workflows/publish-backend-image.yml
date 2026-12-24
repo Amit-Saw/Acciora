@@ -39,6 +39,8 @@ jobs:
           context: backend
           file: backend/Dockerfile.altare
           push: true
+          provenance: false
+          sbom: false
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
