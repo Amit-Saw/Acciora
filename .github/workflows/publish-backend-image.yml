@@ -39,6 +39,8 @@ jobs:
           context: backend
           file: backend/Dockerfile.altare
           push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/amitsaw/acciora-backend:${{ github.sha }}
             ghcr.io/amitsaw/acciora-backend:${{ github.ref_name == 'main' && 'latest' || 'staging' }}
