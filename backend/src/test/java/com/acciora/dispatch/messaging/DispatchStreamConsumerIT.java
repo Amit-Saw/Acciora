@@ -12,10 +12,11 @@ import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -146,24 +147,23 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 
 	static class RecordingHandler implements DispatchMessageHandler {
 
-		private final Set<UUID> effects = new HashSet<>();
+		private final Set<UUID> effects = ConcurrentHashMap.newKeySet();
 
-		private int attempts;
+		private final AtomicInteger attempts = new AtomicInteger();
 
-		private int failuresToInject;
+		private final AtomicInteger failuresToInject = new AtomicInteger();
 
 		@Override
 		public void handle(DispatchMessage message) {
-			attempts++;
-			if (failuresToInject > 0) {
-				failuresToInject--;
+			attempts.incrementAndGet();
+			if (failuresToInject.getAndUpdate(value -> value > 0 ? value - 1 : 0) > 0) {
 				throw new IllegalStateException("simulated processing failure");
 			}
 			effects.add(message.eventId());
 		}
 
 		int attempts() {
-			return attempts;
+			return attempts.get();
 		}
 
 		Set<UUID> effects() {
@@ -171,13 +171,13 @@ class DispatchStreamConsumerIT extends IntegrationTestSupport {
 		}
 
 		void failOnce() {
-			failuresToInject = 1;
+			failuresToInject.set(1);
 		}
 
 		void reset() {
 			effects.clear();
-			attempts = 0;
-			failuresToInject = 0;
+			attempts.set(0);
+			failuresToInject.set(0);
 		}
 	}
 
