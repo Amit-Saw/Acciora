@@ -10,6 +10,8 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/acciora}
     username: ${DATABASE_USERNAME:acciora}
     password: ${DATABASE_PASSWORD:acciora}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:15}
   jpa:
     hibernate:
       ddl-auto: validate

@@ -253,3 +253,23 @@ test("heartbeat cadence and scheduling metrics are recorded accurately", async (
 	assert.ok(report.scheduling.heartbeat_interval_ms.p50 >= 20);
 	assert.equal(report.scheduling.heartbeat_delay_ms.count, 2);
 });
+
+test("heartbeat timeline records scheduled, started, completed, and response timestamps", async () => {
+	const api = {
+		async get() { return { body: { offers: [] } }; },
+		async post() { return { status: 204, body: {} }; }
+	};
+	const sim = simulation(api);
+	sim.metrics = { failuresSummary() { return []; }, summary() { return {}; } };
+	const dueAtMs = Date.now() - 100;
+
+	await sim.heartbeatOnce(dueAtMs);
+
+	const [event] = sim.report().scheduling.heartbeat_events;
+	assert.equal(event.kind, "sent");
+	assert.equal(event.outcome, 204);
+	assert.equal(Date.parse(event.scheduled_at), dueAtMs);
+	assert.ok(Date.parse(event.started_at) >= dueAtMs);
+	assert.ok(Date.parse(event.completed_at) >= Date.parse(event.started_at));
+	assert.equal(event.start_delay_ms, Date.parse(event.started_at) - dueAtMs);
+});

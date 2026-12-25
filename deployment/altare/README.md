@@ -15,13 +15,17 @@ environment file, and supervisor are under `/opt/acciora/`.
 This candidate is **not approved for production cutover**. Its account pool was
 raised at no cost from 120% to 125% CPU (1.25 cores); the candidate is currently
 at that 125% allocation. On a one-day, isolated child branch of the existing
-Neon project, the clean 300-order evaluation workload passed (300/300 delivered,
-zero missed heartbeat deadlines, zero HTTP failures and zero integrity
-violations). The clean 200-order mandatory workload delivered 200/200 with zero
-HTTP/integrity failures but missed 85 strict heartbeat deadlines, so ACC-045
-remains blocked. The isolated branch was not used for production and the
-candidate was returned to the parent database URL with evaluation mode disabled.
-Render and Vercel remain unchanged.
+Neon project, the final build passed warm-state acceptance: three consecutive
+clean 300-order runs (300/300 delivered, zero missed heartbeat deadlines, zero
+HTTP failures, zero integrity violations; 177.5–188.0 s) and five consecutive
+200-order simulator passes (200/200 delivered, zero missed deadlines in the
+passes; 126.4–136.3 s), after one transient single-tick host-stall failure.
+Cold-process first-minute runs still miss heartbeat deadlines, and a few
+duplicate-offer 409 rejections occur at peak; see `docs/PLAN.md` (ACC-045
+diagnostic-first follow-up) for the full evidence. The backend now defaults to
+a 15-connection Hikari pool (`DB_POOL_MAX_SIZE`). The isolated branch was not
+used for production and the candidate was returned to the parent database URL
+with evaluation mode disabled. Render and Vercel remain unchanged.
 
 ### Free CPU ceiling and Bolt options
 

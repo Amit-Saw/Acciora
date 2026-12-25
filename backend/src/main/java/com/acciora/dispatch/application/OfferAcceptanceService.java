@@ -75,8 +75,7 @@ public class OfferAcceptanceService {
 	 */
 	@Transactional
 	public OfferAcceptanceResponse accept(UUID riderId, UUID offerId, UUID userId) {
-		jdbc.execute("SET LOCAL lock_timeout = '5s'");
-		jdbc.execute("SET LOCAL statement_timeout = '10s'");
+		jdbc.execute("SELECT set_config('lock_timeout', '5s', true), set_config('statement_timeout', '10s', true)");
 
 		// Projection only: nothing is put in the persistence context before the
 		// locks, so the locked reads below always see committed state.

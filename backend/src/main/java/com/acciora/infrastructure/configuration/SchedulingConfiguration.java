@@ -24,7 +24,7 @@ public class SchedulingConfiguration {
 		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 		executor.setCorePoolSize(4);
 		executor.setMaxPoolSize(4);
-		executor.setQueueCapacity(0);
+		executor.setQueueCapacity(20);
 		executor.setThreadNamePrefix("acciora-dispatch-worker-");
 		executor.setWaitForTasksToCompleteOnShutdown(true);
 		executor.setAwaitTerminationSeconds(10);

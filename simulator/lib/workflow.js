@@ -53,6 +53,7 @@ export class Simulation {
 		this.heartbeatTimer = null;
 		this.riderTimers = new Set();
 		this.heartbeatBatchRunning = false;
+		this.heartbeatEvents = [];
 		this.submitLimiter = limiter(config.submitConcurrency ?? 32);
 		this.heartbeatLimiter = limiter(config.heartbeatConcurrency ?? 32);
 		this.pollLimiter = limiter(config.pollConcurrency ?? 32);
@@ -74,13 +75,18 @@ export class Simulation {
 		if (this.config.staggerHeartbeats) {
 			this.startStaggeredHeartbeats();
 		} else {
-			await this.heartbeatOnce();
+			const intervalMs = this.config.locationIntervalMs;
+			const firstDueAtMs = Date.now();
+			let tick = 1;
 			this.heartbeatTimer = setInterval(() => {
 				if (this.stopped) {
 					return;
 				}
-				this.track(this.heartbeatOnce());
-			}, this.config.locationIntervalMs);
+				const dueAtMs = firstDueAtMs + tick * intervalMs;
+				tick++;
+				this.track(this.heartbeatOnce(dueAtMs));
+			}, intervalMs);
+			await this.heartbeatOnce(firstDueAtMs);
 		}
 		for (const rider of this.riders.values()) {
 			this.track(this.riderLoop(rider));
@@ -239,19 +245,23 @@ export class Simulation {
 		const riders = [...this.riders.values()].filter(rider => !rider.offline);
 		const intervalMs = this.config.locationIntervalMs;
 		const stepMs = riders.length > 0 ? intervalMs / riders.length : 0;
+		const startedAtMs = Date.now();
 		for (let i = 0; i < riders.length; i++) {
 			const rider = riders[i];
 			const offsetMs = Math.round(i * stepMs);
+			const firstDueAtMs = startedAtMs + offsetMs;
 			const initialTimer = setTimeout(() => {
 				if (this.stopped) {
 					return;
 				}
-				this.track(this.sendRiderHeartbeat(rider, Date.now()));
+				this.track(this.sendRiderHeartbeat(rider, firstDueAtMs));
+				let tick = 1;
 				const recurring = setInterval(() => {
 					if (this.stopped) {
 						return;
 					}
-					this.track(this.sendRiderHeartbeat(rider, Date.now()));
+					this.track(this.sendRiderHeartbeat(rider, firstDueAtMs + tick * intervalMs));
+					tick++;
 				}, intervalMs);
 				this.riderTimers.add(recurring);
 			}, offsetMs);
@@ -265,8 +275,18 @@ export class Simulation {
 		}
 		if (this.heartbeatBatchRunning) {
 			this.scheduling.overlappingHeartbeatBatches++;
-			this.scheduling.missedHeartbeatDeadlines += [...this.riders.values()]
-				.filter(rider => !rider.offline && rider.heartbeatInFlight).length;
+			const missed = [...this.riders.values()].filter(rider => !rider.offline && rider.heartbeatInFlight);
+			this.scheduling.missedHeartbeatDeadlines += missed.length;
+			for (const rider of missed) {
+				this.heartbeatEvents.push({
+					kind: "missed_in_flight",
+					rider_index: rider.index,
+					scheduled_at: new Date(dueAtMs).toISOString(),
+					observed_at: new Date().toISOString(),
+					previous_started_at: rider.lastHeartbeatStartedAt === null
+						? null : new Date(rider.lastHeartbeatStartedAt).toISOString()
+				});
+			}
 			return;
 		}
 		this.heartbeatBatchRunning = true;
@@ -286,40 +306,70 @@ export class Simulation {
 		if (rider.heartbeatInFlight) {
 			this.scheduling.missedHeartbeatDeadlines++;
 			rider.missedHeartbeats++;
+			this.heartbeatEvents.push({
+				kind: "missed_in_flight",
+				rider_index: rider.index,
+				scheduled_at: new Date(dueAtMs).toISOString(),
+				observed_at: new Date().toISOString(),
+				previous_started_at: rider.lastHeartbeatStartedAt === null
+					? null : new Date(rider.lastHeartbeatStartedAt).toISOString()
+			});
 			return;
 		}
 		this.scheduling.scheduledRequests++;
 		rider.heartbeatInFlight = true;
+		let startedAt = null;
+		let completedAt = null;
+		let durationMs = null;
+		let outcome = "not_started";
 		try {
 			await this.heartbeatLimiter(async () => {
 				if (this.stopped) {
 					return;
 				}
-				const startedAt = Date.now();
+				startedAt = Date.now();
 				this.scheduling.heartbeatDelaysMs.push(Math.max(0, startedAt - dueAtMs));
 				if (rider.lastHeartbeatStartedAt !== null) {
 					this.scheduling.heartbeatIntervalsMs.push(startedAt - rider.lastHeartbeatStartedAt);
 				}
 				rider.lastHeartbeatStartedAt = startedAt;
+				const startedMonotonic = performance.now();
+				outcome = "network";
 				this.recordRequestStart();
 				try {
-					await this.api.post("heartbeat", `/api/riders/${rider.id}/location`, {
+					const response = await this.api.post("heartbeat", `/api/riders/${rider.id}/location`, {
 						token: rider.token,
 						body: {
 							lat: this.config.nearLat + (this.random() - 0.5) * 0.01,
 							lng: this.config.nearLng + (this.random() - 0.5) * 0.01
 						}
 					});
+					outcome = response.status ?? 200;
 				}
-				catch {
+				catch (error) {
 					// Metrics records the failure; dispatch simply treats the rider as stale.
+					outcome = error instanceof ApiError ? error.status : "network";
 				}
 				finally {
+					completedAt = Date.now();
+					durationMs = Math.round((performance.now() - startedMonotonic) * 100) / 100;
 					this.recordRequestEnd();
 				}
 			});
 		}
 		finally {
+			if (startedAt !== null && completedAt !== null) {
+				this.heartbeatEvents.push({
+					kind: "sent",
+					rider_index: rider.index,
+					scheduled_at: new Date(dueAtMs).toISOString(),
+					started_at: new Date(startedAt).toISOString(),
+					completed_at: new Date(completedAt).toISOString(),
+					start_delay_ms: Math.max(0, startedAt - dueAtMs),
+					request_ms: durationMs,
+					outcome
+				});
+			}
 			rider.heartbeatInFlight = false;
 		}
 	}
@@ -595,6 +645,7 @@ export class Simulation {
 				missed_heartbeat_deadlines: this.scheduling.missedHeartbeatDeadlines,
 				heartbeat_delay_ms: latencySummary(this.scheduling.heartbeatDelaysMs),
 				heartbeat_interval_ms: latencySummary(this.scheduling.heartbeatIntervalsMs),
+				heartbeat_events: this.heartbeatEvents,
 				limiter_peaks: {
 					submit: this.submitLimiter.stats(),
 					heartbeat: this.heartbeatLimiter.stats(),
