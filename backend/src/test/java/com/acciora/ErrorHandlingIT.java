@@ -136,6 +136,21 @@ class ErrorHandlingIT extends IntegrationTestSupport {
 		mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void shouldDocumentOrderFieldsUsingTheirJsonWireNames() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.components.schemas.CreateOrderRequest.properties.restaurant_id").exists())
+				.andExpect(jsonPath("$.components.schemas.CreateOrderRequest.properties.delivery_lat").exists())
+				.andExpect(jsonPath("$.components.schemas.CreateOrderRequest.properties.delivery_lng").exists())
+				.andExpect(jsonPath("$.components.schemas.CreateOrderRequest.properties.restaurantId").doesNotExist())
+				.andExpect(jsonPath("$.components.schemas.CreateOrderRequest.required",
+						org.hamcrest.Matchers.hasItems("restaurant_id", "delivery_lat", "delivery_lng")))
+				.andExpect(jsonPath("$.components.schemas.OrderResponse.properties.payment_status").exists())
+				.andExpect(jsonPath("$.components.schemas.RiderOfferSummary.properties.offer_id").exists())
+				.andExpect(jsonPath("$.components.schemas.SupportQuestionRequest.properties.order_id").exists());
+	}
+
 	private void register(String email) throws Exception {
 		mockMvc.perform(post("/api/auth/register")
 						.contentType(MediaType.APPLICATION_JSON)
