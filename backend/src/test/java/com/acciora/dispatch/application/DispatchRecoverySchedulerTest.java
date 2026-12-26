@@ -44,6 +44,7 @@ class DispatchRecoverySchedulerTest {
 				new PerformanceMetrics(new SimpleMeterRegistry())).recoverOnce();
 
 		assertEquals(0, signalled);
+		verify(store).reconcileMissingJobs(CLOCK.instant(), 50);
 		verify(store).recoverExpiredLeases(any());
 		verify(stream, never()).add(any());
 	}
@@ -59,6 +60,7 @@ class DispatchRecoverySchedulerTest {
 				new PerformanceMetrics(new SimpleMeterRegistry())).recoverOnce();
 
 		assertEquals(1, signalled);
+		verify(store).reconcileMissingJobs(CLOCK.instant(), 50);
 		verify(stream).add(any());
 	}
 }

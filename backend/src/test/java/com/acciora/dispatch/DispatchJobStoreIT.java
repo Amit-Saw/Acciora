@@ -7,11 +7,18 @@ import com.acciora.customer.domain.Customer;
 import com.acciora.customer.persistence.CustomerRepository;
 import com.acciora.dispatch.application.DispatchJobStore;
 import com.acciora.dispatch.domain.DispatchJob;
+import com.acciora.dispatch.domain.RiderAssignment;
+import com.acciora.dispatch.domain.RiderOffer;
 import com.acciora.dispatch.persistence.DispatchJobRepository;
+import com.acciora.dispatch.persistence.RiderAssignmentRepository;
+import com.acciora.dispatch.persistence.RiderOfferRepository;
 import com.acciora.order.domain.Order;
+import com.acciora.order.domain.OrderStatus;
 import com.acciora.order.persistence.OrderRepository;
 import com.acciora.restaurant.domain.Restaurant;
 import com.acciora.restaurant.persistence.RestaurantRepository;
+import com.acciora.rider.domain.Rider;
+import com.acciora.rider.persistence.RiderRepository;
 import com.acciora.testsupport.IntegrationTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +42,9 @@ class DispatchJobStoreIT extends IntegrationTestSupport {
 	@Autowired private RestaurantRepository restaurants;
 	@Autowired private OrderRepository orders;
 	@Autowired private JdbcTemplate jdbc;
+	@Autowired private RiderRepository riders;
+	@Autowired private RiderOfferRepository offers;
+	@Autowired private RiderAssignmentRepository assignments;
 
 	private Order order;
 	private DispatchJob job;
@@ -156,5 +166,53 @@ class DispatchJobStoreIT extends IntegrationTestSupport {
 		assertTrue(store.claim(order.getId(), UUID.randomUUID(), now, now.plusSeconds(30)).isEmpty());
 		assertEquals(0, jdbc.queryForObject("SELECT attempt_count FROM dispatch_jobs WHERE id = ?",
 				Integer.class, job.getId()));
+	}
+
+	@Test
+	void shouldReconcileMissingJobsForPaidAcceptedOrReadyOrdersIdempotently() {
+		Instant now = Instant.now();
+		Order accepted = new Order(order.getCustomer(), order.getRestaurant(), BigDecimal.TEN, "INR", 21.2, 79.2,
+				null);
+		accepted.confirmPayment(now);
+		accepted.transitionTo(OrderStatus.ACCEPTED, Role.RESTAURANT, now, null);
+		orders.saveAndFlush(accepted);
+		Order ready = new Order(order.getCustomer(), order.getRestaurant(), BigDecimal.TEN, "INR", 21.2, 79.2,
+				null);
+		ready.confirmPayment(now);
+		ready.transitionTo(OrderStatus.ACCEPTED, Role.RESTAURANT, now, null);
+		ready.transitionTo(OrderStatus.READY, Role.RESTAURANT, now, null);
+		orders.saveAndFlush(ready);
+
+		int inserted = store.reconcileMissingJobs(now, 50);
+
+		assertEquals(2, inserted);
+		assertEquals("PENDING", jobs.findByOrderId(accepted.getId()).orElseThrow().getStatus().name());
+		assertEquals("PENDING", jobs.findByOrderId(ready.getId()).orElseThrow().getStatus().name());
+		assertEquals(0, store.reconcileMissingJobs(now, 50),
+				"repeated recovery must not create another job");
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM dispatch_jobs WHERE order_id = ?",
+				Integer.class, accepted.getId()));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM dispatch_jobs WHERE order_id = ?",
+				Integer.class, ready.getId()));
+	}
+
+	@Test
+	void shouldNotReconcileAnOrderWithAnExistingActiveAssignment() {
+		Instant now = Instant.now();
+		Order eligible = new Order(order.getCustomer(), order.getRestaurant(), BigDecimal.TEN, "INR", 21.2, 79.2,
+				null);
+		eligible.confirmPayment(now);
+		eligible.transitionTo(OrderStatus.ACCEPTED, Role.RESTAURANT, now, null);
+		eligible.transitionTo(OrderStatus.READY, Role.RESTAURANT, now, null);
+		orders.saveAndFlush(eligible);
+		User user = users.save(new User("reconcile-assigned-rider@example.com", "hash", Role.RIDER, true));
+		Rider rider = riders.saveAndFlush(new Rider(user, "Rider", 1));
+		RiderOffer offer = offers.saveAndFlush(new RiderOffer(job, rider, 1, 0, now, now.plusSeconds(30)));
+		// The schema does not enforce that an assignment's offer belongs to its order;
+		// protect recovery even if an inconsistent historical record exists.
+		assignments.saveAndFlush(new RiderAssignment(eligible, rider, offer, now));
+
+		assertEquals(0, store.reconcileMissingJobs(now, 50));
+		assertTrue(jobs.findByOrderId(eligible.getId()).isEmpty());
 	}
 }

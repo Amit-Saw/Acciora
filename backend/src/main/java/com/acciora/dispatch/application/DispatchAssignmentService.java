@@ -79,8 +79,14 @@ public class DispatchAssignmentService {
 		List<NearbyRider> candidates = eligibility.eligibleNearbyRiders(order.getPickupLatitude(),
 				order.getPickupLongitude(), properties.radiusKm(), properties.candidateLimit());
 		Set<UUID> attempted = Set.copyOf(store.attemptedRiderIds(dispatchJobId));
+		// Do not stack offers on a rider who already has a pending one: pending
+		// offers do not consume capacity, so the nearest rider would otherwise
+		// accumulate offers faster than they can be actioned and they expire.
+		Set<UUID> ridersWithPendingOffers = Set.copyOf(offers.findRiderIdsWithPendingOffer(
+				candidates.stream().map(NearbyRider::riderId).toList(), clock.instant()));
 		Optional<NearbyRider> candidate = candidates.stream()
 				.filter(c -> !attempted.contains(c.riderId()))
+				.filter(c -> !ridersWithPendingOffers.contains(c.riderId()))
 				.findFirst();
 		if (candidate.isEmpty()) {
 			return false;
@@ -112,6 +118,9 @@ public class DispatchAssignmentService {
 			return false;
 		}
 		Instant now = clock.instant();
+		if (offers.existsByRiderIdAndStatusAndExpiresAtAfter(candidate.riderId(), OfferStatus.PENDING, now)) {
+			return false; // rider gained a pending offer concurrently; job retries later
+		}
 		int attemptNumber = store.nextAttemptNumber(dispatchJobId);
 		offers.saveAndFlush(new RiderOffer(job, rider, attemptNumber, candidate.distanceMeters(), now,
 				now.plusSeconds(properties.offerTtlSeconds())));

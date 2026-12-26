@@ -36,6 +36,7 @@ export class Simulation {
 			missedHeartbeats: 0
 		}]));
 		this.offers = { observed: 0, accepted: 0, rejected: 0, ignored: 0, stale: 0 };
+		this.offerConflicts = [];
 		this.unexpectedErrors = [];
 		this.capacityViolations = 0;
 		this.counterInconsistencies = 0;
@@ -427,12 +428,17 @@ export class Simulation {
 				this.offers.ignored++;
 				continue;
 			}
+			const queuedAt = Date.now();
+			let startedAt = null;
 			try {
-				const accepted = await this.submitLimiter(() => this.api.post("acceptOffer",
-					`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
-						token: rider.token,
-						body: {}
-					}));
+				const accepted = await this.submitLimiter(() => {
+					startedAt = Date.now();
+					return this.api.post("acceptOffer",
+						`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
+							token: rider.token,
+							body: {}
+						});
+				});
 				this.offers.accepted++;
 				rider.active++;
 				this.peakActiveAssignments = Math.max(this.peakActiveAssignments,
@@ -450,6 +456,16 @@ export class Simulation {
 			}
 			catch (error) {
 				rider.rejectedOffers++;
+				if (error instanceof ApiError && error.status === 409) {
+					this.offerConflicts.push({
+						offer_id: safeDiagnosticValue(offer.offer_id, /^[0-9a-f-]{36}$/i),
+						request_id: safeDiagnosticValue(error.body?.request_id, /^[A-Za-z0-9._-]{1,128}$/),
+						code: safeDiagnosticValue(error.code(), /^[A-Z][A-Z0-9_]{0,63}$/),
+						queued_at: queuedAt,
+						started_at: startedAt,
+						completed_at: Date.now()
+					});
+				}
 				if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
 					this.offers.rejected++;
 				}
@@ -550,7 +566,7 @@ export class Simulation {
 	}
 
 	async verifyFinalRiderState() {
-		for (const rider of this.riders.values()) {
+		await Promise.all([...this.riders.values()].map(rider => this.pollLimiter(async () => {
 			try {
 				const { body } = await this.api.get("getRiderProfile", `/api/riders/${rider.id}`, {
 					token: rider.token
@@ -568,7 +584,7 @@ export class Simulation {
 			catch {
 				// The failure is already recorded by the API metrics.
 			}
-		}
+		})));
 	}
 
 	// ----------------------------------------------------------------- report
@@ -618,6 +634,7 @@ export class Simulation {
 				not_created: submitted - count(order => order.created)
 			},
 			offers: this.offers,
+			offer_conflicts: this.offerConflicts,
 			workload: {
 				submission_window_seconds: this.submissionWindowSeconds,
 				peak_backlog: this.peakBacklog,
@@ -663,12 +680,17 @@ export class Simulation {
 			})),
 			deadlines_met: this.scheduling.missedHeartbeatDeadlines === 0,
 			passed: integrityClean && workflowComplete
-				&& (!this.config.strictDeadlines || this.scheduling.missedHeartbeatDeadlines === 0),
+				&& (!this.config.strictDeadlines
+					|| (this.scheduling.missedHeartbeatDeadlines === 0 && this.metrics.failureCount() === 0)),
 			pass_criteria: this.config.completeDeliveries
-				? "all submitted orders delivered, integrity counters zero, and strict deadlines met"
-				: "at least one order assigned, integrity counters zero, and strict deadlines met"
+				? "all submitted orders delivered, integrity counters zero, and strict gates met when enabled"
+				: "at least one order assigned, integrity counters zero, and strict gates met when enabled"
 		};
 	}
+}
+
+function safeDiagnosticValue(value, pattern) {
+	return typeof value === "string" && pattern.test(value) ? value : null;
 }
 
 function publicConfig(config) {

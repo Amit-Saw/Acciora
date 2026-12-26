@@ -64,6 +64,7 @@ public class DispatchRecoveryScheduler {
 		long startedNanos = System.nanoTime();
 		try {
 			Instant now = clock.instant();
+			store.reconcileMissingJobs(now, BATCH);
 			store.recoverExpiredLeases(now);
 			Long streamLength = redis.opsForStream().size(properties.streamKey());
 			int signalled = 0;

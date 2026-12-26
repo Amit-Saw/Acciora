@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,17 @@ import java.util.UUID;
 public interface RiderOfferRepository extends JpaRepository<RiderOffer, UUID> {
 
 	boolean existsByOrderIdAndStatus(UUID orderId, OfferStatus status);
+
+	boolean existsByRiderIdAndStatusAndExpiresAtAfter(UUID riderId, OfferStatus status, Instant expiresAt);
+
+	@Query("""
+			select distinct o.rider.id from RiderOffer o
+			where o.rider.id in :riderIds
+			  and o.status = com.acciora.dispatch.domain.OfferStatus.PENDING
+			  and o.expiresAt > :now
+			""")
+	List<UUID> findRiderIdsWithPendingOffer(@Param("riderIds") Collection<UUID> riderIds,
+			@Param("now") Instant now);
 
 	interface OwnedActionableOfferRow {
 

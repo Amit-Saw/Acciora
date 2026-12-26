@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Simulation } from "../lib/workflow.js";
+import { ApiError } from "../lib/api.js";
+import { Metrics } from "../lib/metrics.js";
 
 function simulation(api) {
 	return new Simulation({
@@ -19,6 +21,33 @@ function simulation(api) {
 		metrics: { record() {} }
 	});
 }
+
+test("final rider checks use bounded concurrency and inspect every response", async () => {
+	let started = 0;
+	let release;
+	const gate = new Promise(resolve => { release = resolve; });
+	const api = {
+		async get() {
+			started++;
+			await gate;
+			return { body: { active_assignments: 0, capacity: 2, available_capacity: 2 } };
+		}
+	};
+	const sim = simulation(api);
+	const rider = [...sim.riders.values()][0];
+	sim.riders.set("rider-2", { ...rider, id: "rider-2" });
+
+	const checks = sim.verifyFinalRiderState();
+	try {
+		await new Promise(resolve => setImmediate(resolve));
+		assert.equal(started, 2, "one slow rider check must not block all later checks");
+	} finally {
+		release();
+		await checks;
+	}
+	assert.equal(sim.capacityViolations, 0);
+	assert.equal(sim.counterInconsistencies, 0);
+});
 
 test("offers from earlier runs do not consume rider capacity", async () => {
 	let accepts = 0;
@@ -57,6 +86,59 @@ test("offers for this run's orders are accepted and tracked", async () => {
 	assert.equal(order.assigned, true);
 	assert.equal(sim.assignedCount, 1);
 	assert.equal(sim.offers.stale, 0);
+});
+
+test("offer conflicts capture sanitized correlation and client timing without suppressing failures", async () => {
+	const offerId = "a2321260-1411-4f64-8a3f-85627ea85580";
+	const requestId = "a1f5070c-5b26-47b9-9ac0-f28dc6c6d7c7";
+	const api = {
+		async get() { return { body: { offers: [{ offer_id: offerId, order_id: "order-1" }] } }; },
+		async post() {
+			throw new ApiError("acceptOffer", 409, {
+				code: "OFFER_EXPIRED", request_id: requestId, message: "must not be recorded"
+			});
+		}
+	};
+	const sim = simulation(api);
+	sim.orders.set("order-1", { assigned: false, assignmentIds: new Set() });
+	await sim.pollOffers([...sim.riders.values()][0]);
+	assert.equal(sim.offers.rejected, 1);
+	assert.equal(sim.offerConflicts.length, 1);
+	const event = sim.offerConflicts[0];
+	assert.equal(event.offer_id, offerId);
+	assert.equal(event.request_id, requestId);
+	assert.equal(event.code, "OFFER_EXPIRED");
+	assert.ok(event.queued_at <= event.started_at && event.started_at <= event.completed_at);
+	assert.equal(JSON.stringify(event).includes("must not be recorded"), false);
+	sim.metrics = new Metrics();
+	assert.deepEqual(sim.report().offer_conflicts, [event]);
+});
+
+test("offer conflict diagnostics reject malformed values from responses", async () => {
+	const api = {
+		async get() { return { body: { offers: [{ offer_id: "bad-offer", order_id: "order-1" }] } }; },
+		async post() {
+			throw new ApiError("acceptOffer", 409, { code: "unsafe\ncode", request_id: "unsafe\nid" });
+		}
+	};
+	const sim = simulation(api);
+	sim.orders.set("order-1", { assigned: false, assignmentIds: new Set() });
+	await sim.pollOffers([...sim.riders.values()][0]);
+	assert.equal(sim.offerConflicts[0].offer_id, null);
+	assert.equal(sim.offerConflicts[0].request_id, null);
+	assert.equal(sim.offerConflicts[0].code, null);
+});
+
+test("strict workload report fails when any HTTP request failed", () => {
+	const metrics = new Metrics();
+	metrics.record("acceptOffer", 10, 409);
+	const sim = simulation({});
+	sim.metrics = metrics;
+	sim.config.strictDeadlines = true;
+	sim.orders.set("order-1", { assigned: true, assignmentIds: new Set() });
+	assert.equal(sim.report().passed, false);
+	metrics.failures.clear();
+	assert.equal(sim.report().passed, true);
 });
 
 test("overlapping heartbeat batches do not accumulate and missed deadlines are reported", async () => {

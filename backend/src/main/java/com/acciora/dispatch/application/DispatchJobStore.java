@@ -82,6 +82,33 @@ public class DispatchJobStore {
 				""", UUID.randomUUID(), orderId, Timestamp.from(now), Timestamp.from(now));
 	}
 
+	/**
+	 * Repairs dispatch intents whose stream notification was lost after order
+	 * acceptance. The unique order constraint makes this safe across schedulers.
+	 */
+	public int reconcileMissingJobs(Instant now, int limit) {
+		return jdbc.update("""
+				INSERT INTO dispatch_jobs (id, order_id, status, attempt_count, created_at, updated_at)
+				SELECT gen_random_uuid(), eligible.id, 'PENDING', 0, ?, ?
+				FROM (
+				    SELECT o.id
+				    FROM orders o
+				    LEFT JOIN dispatch_jobs j ON j.order_id = o.id
+				    WHERE o.payment_status = 'PAID'
+				      AND o.status IN ('ACCEPTED', 'READY')
+				      AND j.id IS NULL
+				      AND NOT EXISTS (
+				          SELECT 1 FROM rider_assignments a
+				          WHERE a.order_id = o.id AND a.status = 'ACTIVE'
+				      )
+				    ORDER BY o.updated_at, o.id
+				    LIMIT ?
+				    FOR UPDATE OF o SKIP LOCKED
+				) eligible
+				ON CONFLICT (order_id) DO NOTHING
+				""", Timestamp.from(now), Timestamp.from(now), limit);
+	}
+
 	public List<UUID> attemptedRiderIds(UUID dispatchJobId) {
 		return jdbc.queryForList("SELECT rider_id FROM rider_offers WHERE dispatch_job_id = ?", UUID.class,
 				dispatchJobId);

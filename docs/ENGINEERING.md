@@ -586,7 +586,10 @@ Use consistent names across:
 | EVAL_ENABLED | Enable evaluation actor provisioning |
 | AI_ENABLED | Enable real AI provider integration |
 | AI_API_KEY | Provider credential |
+| AI_MODEL_PROVIDER | Spring AI chat provider selection (`openai` for Groq/OpenAI-compatible, `google-genai` for Google) |
 | AI_MODEL | Configured model identifier |
+| AI_BASE_URL | OpenAI-compatible endpoint base URL (defaults to Groq) |
+| AI_REPLAY_REASONING_CONTENT | Replay reasoning content to OpenAI-compatible endpoints (must be `false` for Groq, which rejects replayed `reasoning_content` on tool-call messages) |
 
 ### 10.2 Dispatch and Tracking Configuration
 

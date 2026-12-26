@@ -14,18 +14,23 @@ environment file, and supervisor are under `/opt/acciora/`.
 
 This candidate is **not approved for production cutover**. Its account pool was
 raised at no cost from 120% to 125% CPU (1.25 cores); the candidate is currently
-at that 125% allocation. On a one-day, isolated child branch of the existing
-Neon project, the final build passed warm-state acceptance: three consecutive
-clean 300-order runs (300/300 delivered, zero missed heartbeat deadlines, zero
-HTTP failures, zero integrity violations; 177.5–188.0 s) and five consecutive
-200-order simulator passes (200/200 delivered, zero missed deadlines in the
-passes; 126.4–136.3 s), after one transient single-tick host-stall failure.
-Cold-process first-minute runs still miss heartbeat deadlines, and a few
-duplicate-offer 409 rejections occur at peak; see `docs/PLAN.md` (ACC-045
-diagnostic-first follow-up) for the full evidence. The backend now defaults to
-a 15-connection Hikari pool (`DB_POOL_MAX_SIZE`). The isolated branch was not
-used for production and the candidate was returned to the parent database URL
-with evaluation mode disabled. Render and Vercel remain unchanged.
+at that 125% allocation. On the isolated clean Neon branch
+(`acciora-acc045-clean-20261226`, database `acciora_eval`, Redis namespace
+`acciora:acc045-clean-20261226`), the final build (JAR SHA-256
+`66221802dcd01fd8b235486f315f5ef7029236ddab60baceb9f3abf634ac921e`) completed
+three consecutive clean 200-order mandatory runs (200/200 delivered, zero
+missed heartbeat deadlines, zero HTTP failures, zero integrity violations;
+93.3–98.5 s) and three clean 300-order evaluation runs (300/300 delivered;
+137.8 s, 143.5 s and 293.0 s post-restart). Genuine Groq inference through the
+support API (`openai/gpt-oss-20b`, Spring AI tool calling) was verified
+deployed; see `docs/PLAN.md` (ACC-045 final follow-ups) for the full evidence,
+including offer-expiry remediation. The backend defaults to a 15-connection
+Hikari pool (`DB_POOL_MAX_SIZE`). Known residuals: cold-process first-minute
+runs miss heartbeat deadlines, and the us-dal02 sandbox stopped at platform
+level three times under sustained load (supervisor does not autostart on
+sandbox boot; relaunch `/opt/acciora/run.sh`). Evaluation mode was disabled
+after testing (`EVAL_ENABLED=false`); enable it only in an evaluator-owned
+deployment. Render and Vercel remain unchanged.
 
 ### Free CPU ceiling and Bolt options
 
@@ -108,6 +113,85 @@ Do not set `REDIS_URL` or `REDIS_PASSWORD` yourself; the entrypoint owns them.
 **Rollback:** point Vercel back at `https://acciora-backend.onrender.com`;
 stop (do not delete) the Altare app if needed. The Neon schema and the
 Render/Redis deployment are unchanged by staging.
+
+## Native sandbox production cutover and rollback (owner approval required)
+
+Observed on 2026-12-25 (candidate at 125% CPU / 2 GiB, parent Neon database,
+evaluation mode disabled). The deployed JAR SHA-256 matches the local build
+artifact; this comparison alone does not establish source-commit provenance.
+
+- Local and public health/readiness, OpenAPI and Swagger return 200; protected
+  admin endpoints reject unauthenticated requests.
+- Automatic restart verified by controlled kills: Java-only restart recovered
+  health in 47.3 s with Redis untouched; full Redis+Java stack restart
+  recovered in 84.6 s with the same 2,216 Redis key count (AOF enabled,
+  RDB/AOF status ok, `noeviction` persisted). The supervisor restarts the
+  stack in 2 s after an exit and health returned without manual intervention.
+- Warm-up: no startup warm-up code was added. A post-restart smoke can check
+  basic functionality but is not demonstrated to prevent cold-load deadline
+  misses. Pool initialization and JVM warm-up are possible contributors, not
+  established sole causes.
+- Offer acceptance revalidates state under locks and has several conflict
+  codes, including expired offers and unavailable riders. Saved workload
+  summaries do not identify the causes of the observed 409 responses; zero
+  integrity violations do not establish that every response was expected.
+- Previous Gemini key: model listing succeeded from another region, but calls
+  from this sandbox's egress IP returned
+  `FAILED_PRECONDITION: User location is not supported for the API use`.
+  That provider restriction blocked verification of live Gemini on Altare;
+  actual application fallback behavior requires separate end-to-end verification.
+  Google lists the United States as an available region, so the precise cause
+  of this rejection is not established by the public IP's reported location.
+  Google notes that model-list success does not establish inference eligibility.
+  The replacement credential currently configured as `AI_API_KEY` was not
+  accepted by Groq's models endpoint (HTTP 403) or xAI's models endpoint
+  (HTTP 400, incorrect key). No provider configuration was changed and no
+  inference request was sent. Confirm the replacement credential is installed
+  in the active Altare environment before retrying, without sharing it in logs
+  or chat.
+  If Groq is the intended provider, its current Free Plan limits include
+  `openai/gpt-oss-20b` (10 RPM, 100 RPD, 8K TPM, 200K TPD); Groq lists that
+  model as supporting local function calling. These limits and capabilities
+  do not establish that the configured key is Groq or that inference works.
+  See [Groq rate limits](https://console.groq.com/docs/rate-limits),
+  [supported models](https://console.groq.com/docs/models), and
+  [tool use](https://console.groq.com/docs/tool-use/overview).
+
+Cutover steps (only after owner approval):
+
+1. Confirm Altare environment parity with Render without exposing values:
+   parent Neon `DATABASE_*`, `JWT_SECRET`, `PAYMENT_WEBHOOK_SECRET`,
+   `AI_API_KEY`/`AI_MODEL`/`AI_MODEL_PROVIDER`, and `CORS_ALLOWED_ORIGINS`
+   covering the Vercel production origin. Determine approved evaluator access
+   and security controls before changing `EVAL_ENABLED`; it is currently false.
+2. Check runtime diagnostics show no pending dispatch jobs before switching.
+   Render and Altare share the Neon parent database but have separate Redis
+   instances. A frontend redeploy is not atomic for existing clients; resolve
+   worker coordination, in-flight jobs, location freshness, and session
+   compatibility across both backends before switching. Each outbox event is
+   leased in PostgreSQL and delivered to one publisher's local Redis, while
+   dispatch jobs themselves have a PostgreSQL lease that prevents two workers
+   from holding the same job at once. The per-instance Redis streams and SSE
+   fanout are still separate; the handoff must designate the event/stream
+   owner, account for older clients and pending Redis messages, and reconcile
+   due jobs from PostgreSQL. Do not assume Redis message transfer is durable.
+3. In Vercel, set the Production `VITE_API_BASE_URL` to
+   `https://acciora-api.go.altare.global` and redeploy (Vite embeds the value
+   at build time). Keep Render and its environment untouched.
+4. Verify end to end: frontend load, register/login, customer order,
+   restaurant accept/ready, rider heartbeat/offer/pickup/deliver, SSE
+   snapshot and live update, `/docs`, health, and a support question
+   (including honest provider failure handling). Run a
+   four-order smoke first if the candidate was recently restarted.
+5. Observe at least 15 minutes: process stable, no restart loop or OOM,
+   pending jobs draining to zero. Only then consider the cutover complete.
+
+Rollback: set Vercel `VITE_API_BASE_URL` back to
+`https://acciora-backend.onrender.com`, redeploy the frontend, and verify
+health, login, dispatch, and tracking on Render. Coordinate workers and
+in-flight Redis state before stopping either backend; do not delete candidate
+data. Existing browser bundles and sessions may continue targeting Altare
+until refreshed. Validate rollback and schema compatibility before cutover.
 
 ## Limits found in the dashboard
 
