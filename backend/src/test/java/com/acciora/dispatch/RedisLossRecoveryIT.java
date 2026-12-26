@@ -102,6 +102,41 @@ class RedisLossRecoveryIT {
 	@Autowired private JdbcTemplate jdbc;
 
 	@Test
+	void shouldRecreateAndDispatchAcceptedOrderWhoseStreamNotificationWasLost() {
+		redis.delete(outbox.streamKey());
+		User buyer = users.save(new User("reconcile-buyer@example.com", "unused", Role.CUSTOMER, true));
+		Customer customer = customers.save(new Customer(buyer, "Buyer"));
+		User owner = users.save(new User("reconcile-owner@example.com", "unused", Role.RESTAURANT, true));
+		Restaurant restaurant = restaurants.save(new Restaurant(owner, "Kitchen", 21.1458, 79.0882, null));
+		User riderUser = users.save(new User("reconcile-rider@example.com", "unused", Role.RIDER, true));
+		Rider rider = riders.saveAndFlush(new Rider(riderUser, "Rider", 1));
+		rider.updateAvailability(true);
+		riders.saveAndFlush(rider);
+		Order order = new Order(customer, restaurant, BigDecimal.TEN, "INR", 21.2, 79.2, null);
+		Instant acceptedAt = Instant.now();
+		order.confirmPayment(acceptedAt);
+		order.transitionTo(OrderStatus.ACCEPTED, Role.RESTAURANT, acceptedAt, null);
+		order.transitionTo(OrderStatus.READY, Role.RESTAURANT, acceptedAt, null);
+		orders.saveAndFlush(order);
+		locations.update(rider.getId(), 21.1459, 79.0883, null, Duration.ofSeconds(60));
+
+		assertTrue(jobs.findByOrderId(order.getId()).isEmpty());
+		assertEquals(1, recovery.recoverOnce());
+		assertEquals("PENDING", jobs.findByOrderId(order.getId()).orElseThrow().getStatus().name());
+
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleSkips", 0);
+		org.springframework.test.util.ReflectionTestUtils.setField(consumer, "idleRounds", 0);
+		consumer.poll();
+
+		assertEquals(1, jdbc.queryForObject("""
+				SELECT count(*) FROM rider_offers ro
+				JOIN dispatch_jobs dj ON dj.id = ro.dispatch_job_id
+				WHERE dj.order_id = ?
+				""", Integer.class, order.getId()));
+		assertEquals("OFFER_PENDING", jobs.findByOrderId(order.getId()).orElseThrow().getStatus().name());
+	}
+
+	@Test
 	void shouldRecoverPersistedJobAfterDisposableRedisLosesAllData() {
 		User buyer = users.save(new User("redis-loss-buyer@example.com", "unused", Role.CUSTOMER, true));
 		Customer customer = customers.save(new Customer(buyer, "Buyer"));

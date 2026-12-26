@@ -13,6 +13,7 @@ import com.acciora.shared.error.BusinessConflictException;
 import com.acciora.shared.error.ForbiddenOperationException;
 import com.acciora.shared.error.ResourceNotFoundException;
 import com.acciora.infrastructure.messaging.TrackingEventPublisher;
+import com.acciora.infrastructure.observability.PerformanceMetrics;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,28 +36,47 @@ public class RiderService {
 
 	private final TrackingEventPublisher trackingEvents;
 
+	private final PerformanceMetrics metrics;
+
 	public RiderService(RiderRepository riders, RiderLocationStore locations, RiderLocationProperties properties,
-			Clock clock, TrackingEventPublisher trackingEvents) {
+			Clock clock, TrackingEventPublisher trackingEvents, PerformanceMetrics metrics) {
 		this.riders = riders;
 		this.locations = locations;
 		this.properties = properties;
 		this.clock = clock;
 		this.trackingEvents = trackingEvents;
+		this.metrics = metrics;
 	}
 
-	@Transactional(readOnly = true)
 	public RiderLocationResponse updateLocation(Jwt jwt, UUID riderId, RiderLocationRequest request) {
-		Rider rider = requireOwnedRider(jwt, riderId);
-		long sequence = locations.update(rider.getId(), request.lat(), request.lng(), request.timestamp(),
-				Duration.ofSeconds(properties.offlineThresholdSeconds()));
-		if (sequence == 0) {
-			throw new BusinessConflictException("STALE_LOCATION",
-					"A newer location update is already stored for this rider.");
+		String subject = jwt.getSubject();
+		if (subject == null || !riderId.toString().equals(jwt.getClaimAsString("actor_id"))) {
+			throw notFound();
 		}
-		// Publish only after the authoritative location write succeeded.
-		locations.find(rider.getId()).ifPresent(trackingEvents::riderLocation);
+		UUID userId;
+		try {
+			userId = UUID.fromString(subject);
+		} catch (IllegalArgumentException exception) {
+			throw notFound();
+		}
+		long ownershipStart = System.nanoTime();
+		boolean activeOwner = riders.existsByIdAndEnabledTrueAndUser_IdAndUser_EnabledTrue(riderId, userId);
+		metrics.recordDbQuery("rider_ownership", System.nanoTime() - ownershipStart);
+		if (!activeOwner) {
+			throw notFound();
+		}
+		long redisStart = System.nanoTime();
+		RiderLocation updated = locations.updateAndReturn(riderId, request.lat(), request.lng(), request.timestamp(),
+				Duration.ofSeconds(properties.offlineThresholdSeconds()))
+				.orElseThrow(() -> new BusinessConflictException("STALE_LOCATION",
+						"A newer location update is already stored for this rider."));
+		metrics.recordLocationRedisDuration(System.nanoTime() - redisStart);
+		// Publish directly from the committed atomic Lua return value (no follow-up HGETALL).
+		long publishStart = System.nanoTime();
+		trackingEvents.riderLocation(updated);
+		metrics.recordLocationPublishDuration(System.nanoTime() - publishStart);
 		// Dispatch is never triggered from this request; location writing stays bounded.
-		return new RiderLocationResponse(rider.getId(), request.lat(), request.lng(), true, clock.instant());
+		return new RiderLocationResponse(riderId, updated.latitude(), updated.longitude(), true, updated.updatedAt());
 	}
 
 	@Transactional(readOnly = true)

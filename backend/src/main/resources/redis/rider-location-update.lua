@@ -3,7 +3,7 @@
 -- ARGV: rider id, latitude, longitude, client timestamp (ISO-8601 or empty), server millis, freshness ttl millis
 local storedClientTs = redis.call('HGET', KEYS[1], 'clientTs')
 if ARGV[4] ~= '' and storedClientTs and storedClientTs ~= '' and ARGV[4] < storedClientTs then
-  return 0
+  return {0}
 end
 
 local latitude = tonumber(ARGV[2])
@@ -22,4 +22,4 @@ else
   redis.call('ZREM', KEYS[2], ARGV[1])
 end
 
-return sequence
+return {sequence, ARGV[5]}

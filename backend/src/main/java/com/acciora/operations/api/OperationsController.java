@@ -1,5 +1,6 @@
 package com.acciora.operations.api;
 
+import com.acciora.infrastructure.observability.RuntimeDiagnosticsService;
 import com.acciora.operations.api.dto.DelayedOrderPageResponse;
 import com.acciora.operations.api.dto.OverviewResponse;
 import com.acciora.operations.application.OperationsService;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -33,10 +35,18 @@ public class OperationsController {
 
 	private final OperationsService operations;
 	private final OrderQueryService orders;
+	private final RuntimeDiagnosticsService diagnostics;
 
-	public OperationsController(OperationsService operations, OrderQueryService orders) {
+	public OperationsController(OperationsService operations, OrderQueryService orders,
+			RuntimeDiagnosticsService diagnostics) {
 		this.operations = operations;
 		this.orders = orders;
+		this.diagnostics = diagnostics;
+	}
+
+	@GetMapping("/diagnostics")
+	public Map<String, Object> diagnostics() {
+		return diagnostics.snapshot();
 	}
 
 	@GetMapping("/overview")

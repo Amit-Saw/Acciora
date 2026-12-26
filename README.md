@@ -1645,6 +1645,88 @@ from PostgreSQL job state; see the Deployment Verification checks below.
 - **Evaluator clarification (external):** B-005 remains open until the evaluator confirms
   any payload details beyond `docs/API_CONTRACT.md`.
 
+### Isolated InstaBox Candidate (Blocked on Card Gate)
+
+`deployment/instabox/` prepares the same isolated candidate on an InstaBox Free
+machine (fixed 4 vCPU / 8 GiB / 20 GiB persistent `/data`): backend plus a
+private, authenticated local Redis (AOF `everysec`, hourly RDB, `noeviction`),
+published natively as `instabox port publish acciara-backend 8080` — no Caddy,
+tunnel or custom domain. See `deployment/instabox/README.md` for the full
+procedure, lifecycle limits (30 min idle pause; max-run 120→480 min with use,
+5–20 min first cooldown) and validation sequence.
+
+Verified 2026-12-24 against the signed-in dashboard: Free plan, 0 of 1
+machines, but machine creation is refused until a card is added ("Add a card
+before you create a sandbox on the free plan … no charge", the InstaBox
+free-plan card check for accounts created after 2026-12-23). No card was
+submitted. The owner action is to add the card at
+https://dashboard.instabox.sh/card, after which steps 1–8 of the runbook run
+unchanged. Cost remains $0 on Free.
+
+### Isolated OCI Always Free Candidate (Not Deployed)
+
+`deployment/oci/compose.yaml` prepares an ARM64 backend, private Redis 8.2
+with AOF (`everysec`) and periodic RDB snapshots, and a Caddy HTTPS proxy.
+The existing Vercel/Render deployment is **not** switched by this configuration.
+Image manifests for Temurin 25 JDK/JRE, Redis 8.2, Caddy 2 and PostgreSQL 17
+advertise `linux/arm64/v8`; the application itself has not yet been run on A1.
+OCI currently documents [2 A1 OCPUs/12 GB and 200 GB combined boot/block
+storage in the tenancy home region](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+Home-region stock, account eligibility and actual free billing must be checked
+before provisioning. Idle Always Free VMs may be reclaimed.
+
+Measured requirement (isolated CPU matrix, see `docs/PLAN.md` ACC-045): the
+mandatory 200-order workload needs **1 CPU for functional acceptance** (all
+orders delivered, zero integrity violations, strict deadlines met) and
+**2 CPU to meet the NFR p95 latency objectives** (rider location 206 ms at
+2 CPU versus a 200 ms objective). Peak backend memory was 578 MiB, so the
+Compose file caps the backend at 2 GiB. The Always Free A1 allowance covers
+this, but A1 cores differ from the test host: repeat the matrix on the
+isolated VM before cutover.
+
+1. Obtain approval and verify an **Always Free-eligible** A1 VM, boot volume,
+   VCN and public IP in the account's home region; do not upgrade billing.
+   Point a controlled DNS name at the VM. In OCI's security list and the VM
+   firewall, allow inbound TCP 80/443 and UDP 443; restrict SSH to the
+   operator's IP. Do not expose 5432, 6379 or 8080. Permit outbound Neon
+   TLS and HTTPS for certificates/AI where needed.
+2. Create an **isolated Neon branch** and use its **direct JDBC endpoint**
+   for the application because Flyway currently shares the runtime datasource.
+   Do not point the candidate at production data. Review
+   [Neon pooling guidance](https://neon.com/docs/connect/connection-pooling)
+   before any change to pooled application traffic; migrations need direct
+   connections. Keep TLS verification and secrets in deployment configuration.
+3. Copy `deployment/oci/.env.example` to `deployment/oci/.env` on the VM,
+   replace every placeholder with isolated credentials and restrict file
+   permissions to the operator. Never commit this file. Set an approved CORS
+   origin and test-only webhook secret; enable evaluation only for isolated
+   acceptance. From the repository root, run:
+
+   ```sh
+   docker compose --env-file deployment/oci/.env -f deployment/oci/compose.yaml config --quiet
+   docker compose --env-file deployment/oci/.env -f deployment/oci/compose.yaml up -d --build --wait
+   ```
+
+4. Confirm HTTPS certificate issuance, `/actuator/health`, migrations, Redis
+   connectivity, SSE, authorization and one-order delivery. Run controlled
+   capacity diagnostics before either mandatory workload. Caddy's certificate
+   state and Redis AOF reside in persistent Docker volumes; backend and Redis
+   have no public port. Containers restart unless stopped; health checks do
+   not replace application monitoring.
+5. Schedule and **test** backups: export the isolated Neon branch using a
+   direct connection; take Redis `BGSAVE` snapshots and copy them to separate
+   protected storage (never copy a live AOF during rewrite). Back up Caddy
+   certificate state and the deployment environment securely. Monitor disk
+   usage and restore into a separate isolated environment before relying on
+   any backup. Redis persistence does not replace PostgreSQL as the durable
+   authority.
+
+**Rollback:** Keep Render and the current frontend API target unchanged until
+the candidate passes every acceptance gate. If a later approved cutover fails,
+restore the previously recorded frontend API configuration to Render; do not
+delete either database or the candidate volumes. No cutover is authorized by
+these preparation steps.
+
 ### Deployment Verification
 
 Before submission, verify:
@@ -1741,7 +1823,7 @@ AI provider latency is measured separately.
 | Frontend coverage | 91.76% statements, 85.23% branches, 92.06% lines |
 | 200-order simulator | Passed locally: 200/200 delivered in 39.5s, zero integrity violations |
 | 300-order workload | Passed locally: 300/300 delivered, 119.6s submission window, zero integrity violations |
-| Deployed 200-order workload | Failed on free Render in five runs: best 93/200 (1929s), 5/200 after stream backpressure (2102s); 19.9s submission window; zero integrity violations |
+| Deployed 200-order workload | Failed on free Render in six recorded runs: best 93/200 (1929s), 5/200 after stream backpressure (2102s); 19.9s submission window in the best run; zero reported integrity violations |
 | Deployed 300-order workload | Not executed: the free instance could not complete the smaller mandatory workload |
 | Double assignments | 0 in simulator runs; also prevented by a database unique index |
 | Capacity violations | 0 in simulator runs; also verified by concurrency tests |

@@ -14,11 +14,13 @@ import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Component
 public class DispatchStreamConsumer {
@@ -45,13 +47,16 @@ public class DispatchStreamConsumer {
 
 	private final ObjectProvider<DispatchMessageHandler> handlerProvider;
 
+	private final ThreadPoolTaskExecutor workerExecutor;
+
 	private final String consumerName = "acciora-" + UUID.randomUUID();
 
 	public DispatchStreamConsumer(StringRedisTemplate redis, OutboxProperties properties,
-			ObjectProvider<DispatchMessageHandler> handlerProvider) {
+			ObjectProvider<DispatchMessageHandler> handlerProvider, ThreadPoolTaskExecutor workerExecutor) {
 		this.redis = redis;
 		this.properties = properties;
 		this.handlerProvider = handlerProvider;
+		this.workerExecutor = workerExecutor;
 	}
 
 	/**
@@ -102,11 +107,7 @@ public class DispatchStreamConsumer {
 			List<MapRecord<String, Object, Object>> records = redis.opsForStream().read(
 					Consumer.from(GROUP, consumerName), StreamReadOptions.empty().count(READ_COUNT).block(BLOCK),
 					StreamOffset.create(properties.streamKey(), ReadOffset.lastConsumed()));
-			for (MapRecord<String, Object, Object> record : records) {
-				if (process(handler, record)) {
-					processed++;
-				}
-			}
+			processed = processBatch(handler, records);
 		}
 		// Idle backoff (0.5s, 1s, then 2s) reduces command volume without delaying work:
 		// activity resets it immediately.
@@ -118,6 +119,23 @@ public class DispatchStreamConsumer {
 			idleRounds = 0;
 			idleSkips = 0;
 		}
+	}
+
+	private int processBatch(DispatchMessageHandler handler, List<MapRecord<String, Object, Object>> records) {
+		int processed = 0;
+		int concurrency = workerExecutor.getMaxPoolSize();
+		for (int start = 0; start < records.size(); start += concurrency) {
+			int end = Math.min(start + concurrency, records.size());
+			List<CompletableFuture<Boolean>> completions = records.subList(start, end).stream()
+					.map(record -> CompletableFuture.supplyAsync(() -> process(handler, record), workerExecutor))
+					.toList();
+			for (CompletableFuture<Boolean> completion : completions) {
+				if (completion.join()) {
+					processed++;
+				}
+			}
+		}
+		return processed;
 	}
 
 	/**

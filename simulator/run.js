@@ -15,8 +15,9 @@ console.log(`Expected actors: riders=${config.riders} restaurants=${config.resta
 console.log(`Expected orders: ${config.orders} at ${config.arrivalRate}/s, riders capacity ${config.riderCapacity}`);
 
 try {
+	const startedAt = new Date();
 	const actors = await provisionActors(api, config);
-	const report = await new Simulation({ api, config, actors, metrics }).run();
+	const report = await new Simulation({ api, config, actors, metrics, startedAt }).run();
 	mkdirSync(dirname(config.report), { recursive: true });
 	writeFileSync(config.report, JSON.stringify(report, null, 2));
 	printSummary(report, config.report);

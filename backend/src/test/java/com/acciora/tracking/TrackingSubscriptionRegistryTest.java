@@ -44,8 +44,10 @@ class TrackingSubscriptionRegistryTest {
 		SseEmitter emitter = mock(SseEmitter.class);
 		registry.register(orderId, emitter, Instant.now().plusSeconds(60));
 
+		assertTrue(registry.hasSubscribers());
 		registry.unregister(orderId, emitter);
 
 		assertEquals(0, registry.subscriberCount(orderId));
+		assertFalse(registry.hasSubscribers());
 	}
 }

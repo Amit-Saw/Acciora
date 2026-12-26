@@ -2,11 +2,11 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Mobile-viewport acceptance against the deployed SPA and backend:
+ * Customer acceptance against the selected SPA and backend:
  * public customer registration, login, authenticated discovery, role guard,
  * responsive overflow and both theme directions.
  */
-test("customer mobile workflow stays authenticated and usable", async ({ page }) => {
+test("customer workflow stays authenticated and usable", async ({ page }) => {
 	const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.invalid`;
 	const password = "A-strong-passw0rd!";
 	const pageErrors: string[] = [];
@@ -16,7 +16,9 @@ test("customer mobile workflow stays authenticated and usable", async ({ page })
 	await page.getByLabel("Display name").fill("Mobile Acceptance");
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password").fill(password);
+	const registered = page.waitForResponse(response => response.url().includes("/api/auth/register"));
 	await page.getByRole("button", { name: "Create account" }).click();
+	expect((await registered).status()).toBe(201);
 	await expect(page.getByRole("heading", { name: "Sign in to Acciora" })).toBeVisible();
 
 	await page.getByLabel("Email").fill(email);

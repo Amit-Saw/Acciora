@@ -81,6 +81,23 @@ describe("OrderTrackingPage", () => {
 		handle.close();
 	});
 
+	it("labels estimates as approximate and shows stale and unavailable ETA states", async () => {
+		const handle = sseResponse();
+		stubTracking(() => handle.response);
+		await openWorkflow("/customer/orders/order-1/track");
+		handle.send(event("snapshot", {
+			order_id: "order-1", status: "READY", rider_id: "rider-1",
+			rider_location: { lat: 21.2, lng: 79.2, online: false, sequence: 2 },
+			eta_minutes: 12, eta_availability: "STALE", order_version: 3, timestamp: new Date().toISOString()
+		}));
+		expect(await screen.findByText(/12 minutes.*approximate.*STALE/i)).toBeInTheDocument();
+		expect(screen.getByText(/rider is offline/)).toBeInTheDocument();
+		handle.send(event("eta_updated", { eta_minutes: null, estimated_arrival_at: null,
+			availability: "UNAVAILABLE" }));
+		expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+		handle.close();
+	});
+
 	it("stops tracking after a terminal order and never reconnects", async () => {
 		const handle = sseResponse();
 		const fetchMock = stubTracking(() => handle.response);

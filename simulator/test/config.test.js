@@ -11,6 +11,8 @@ test("mandatory preset exercises 200 orders and 100 riders", () => {
 	assert.equal(config.riders, 100);
 	assert.equal(config.riderCapacity, 2);
 	assert.equal(config.locationIntervalMs, 5000);
+	assert.equal(config.pollIntervalMs, 1000);
+	assert.equal(config.staggerHeartbeats, false);
 });
 
 test("explicit options override the scenario preset", () => {

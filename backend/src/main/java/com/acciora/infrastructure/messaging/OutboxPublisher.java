@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -62,27 +64,34 @@ public class OutboxPublisher {
 	}
 
 	/**
-	 * Claims a bounded batch with a lease, publishes, then marks each event in a
-	 * short follow-up statement. A crash between steps leaves a recoverable lease.
+	 * Claims a bounded batch with a lease, publishes, then marks delivered events
+	 * in one fenced update. A crash between steps leaves a recoverable lease.
 	 */
 	public int publishBatch() {
 		UUID leaseToken = UUID.randomUUID();
 		Instant now = clock.instant();
 		var claimed = store.claimBatch(leaseToken, now, now.plusSeconds(properties.leaseSeconds()),
 				properties.batchSize());
-		int published = 0;
+		List<OutboxEvent> delivered = new ArrayList<>(claimed.size());
 		for (OutboxEvent event : claimed) {
 			try {
 				deliver(event);
-				store.markPublished(event.id(), leaseToken, clock.instant());
-				published++;
+				delivered.add(event);
 			}
 			catch (RuntimeException exception) {
-				Instant retryAt = clock.instant()
-						.plusSeconds(Math.min(properties.maxRetrySeconds(), 1L << Math.min(event.attempts(), 6)));
+				Instant retryAt = retryAt(event);
 				store.markFailed(event.id(), leaseToken, retryAt, truncate(exception.getMessage()));
 				log.warn("Outbox event {} could not be published; retry at {}", event.id(), retryAt);
 			}
+		}
+		if (delivered.isEmpty()) {
+			return 0;
+		}
+		int published = store.markPublishedBatch(delivered.stream().map(OutboxEvent::id).toList(), leaseToken,
+				clock.instant());
+		if (published != delivered.size()) {
+			log.warn("Delivered {} outbox events; only {} matched the active lease for publication",
+					delivered.size(), published);
 		}
 		return published;
 	}
@@ -100,5 +109,10 @@ public class OutboxPublisher {
 
 	private static String truncate(String message) {
 		return (message == null) ? null : message.substring(0, Math.min(500, message.length()));
+	}
+
+	private Instant retryAt(OutboxEvent event) {
+		return clock.instant()
+				.plusSeconds(Math.min(properties.maxRetrySeconds(), 1L << Math.min(event.attempts(), 6)));
 	}
 }

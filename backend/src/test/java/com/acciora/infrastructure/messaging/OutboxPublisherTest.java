@@ -14,7 +14,9 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,13 +34,14 @@ class OutboxPublisherTest {
 	void shouldRouteTrackingEventsToPubSubChannel() {
 		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "ORDER_READY", UUID.randomUUID(), "{}", 1);
 		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
-		when(store.markPublished(any(), any(), any())).thenReturn(true);
+		when(store.markPublishedBatch(anyList(), any(), any())).thenReturn(1);
 
 		int published = new OutboxPublisher(store, redis, properties, CLOCK).publishBatch();
 
 		assertPublished(published);
 		verify(redis).convertAndSend("channel:tracking", "{}");
 		verify(redis, never()).opsForStream();
+		verify(store).markPublishedBatch(eq(List.of(event.id())), any(), any());
 	}
 
 	@Test
@@ -49,13 +52,42 @@ class OutboxPublisherTest {
 		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
 		when(redis.opsForStream()).thenReturn(stream);
 		when(stream.add(any())).thenReturn(org.springframework.data.redis.connection.stream.RecordId.of("0-1"));
-		when(store.markPublished(any(), any(), any())).thenReturn(true);
+		when(store.markPublishedBatch(anyList(), any(), any())).thenReturn(1);
 
 		int published = new OutboxPublisher(store, redis, properties, CLOCK).publishBatch();
 
 		assertPublished(published);
 		verify(stream).add(any());
 		verify(redis).convertAndSend("channel:tracking", "{}");
+		verify(store).markPublishedBatch(eq(List.of(event.id())), any(), any());
+	}
+
+	@Test
+	void shouldMarkAllDeliveredEventsInOneDatabaseUpdate() {
+		OutboxEvent dispatch = new OutboxEvent(UUID.randomUUID(), "DISPATCH_REQUESTED", UUID.randomUUID(), "{}", 1);
+		OutboxEvent tracking = new OutboxEvent(UUID.randomUUID(), "ORDER_READY", UUID.randomUUID(), "{}", 1);
+		StreamOperations<String, Object, Object> stream = mock(StreamOperations.class);
+		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(dispatch, tracking));
+		when(redis.opsForStream()).thenReturn(stream);
+		when(stream.add(any())).thenReturn(org.springframework.data.redis.connection.stream.RecordId.of("0-1"));
+		when(store.markPublishedBatch(anyList(), any(), any())).thenReturn(2);
+
+		int published = new OutboxPublisher(store, redis, properties, CLOCK).publishBatch();
+
+		org.junit.jupiter.api.Assertions.assertEquals(2, published);
+		verify(store).markPublishedBatch(eq(List.of(dispatch.id(), tracking.id())), any(), any());
+	}
+
+	@Test
+	void shouldReturnOnlyEventsStillOwnedByTheBatchLease() {
+		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "ORDER_READY", UUID.randomUUID(), "{}", 1);
+		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
+		when(store.markPublishedBatch(anyList(), any(), any())).thenReturn(0);
+
+		int published = new OutboxPublisher(store, redis, properties, CLOCK).publishBatch();
+
+		org.junit.jupiter.api.Assertions.assertEquals(0, published);
+		verify(store).markPublishedBatch(eq(List.of(event.id())), any(), any());
 	}
 
 	@Test
@@ -71,7 +103,35 @@ class OutboxPublisherTest {
 
 		org.junit.jupiter.api.Assertions.assertEquals(0, published);
 		verify(store).markFailed(eq(event.id()), any(), any(), any());
-		verify(store, never()).markPublished(any(), any(), any());
+		verify(store, never()).markPublishedBatch(anyList(), any(), any());
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void shouldPreserveNullErrorMessageFromRedis() {
+		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "DISPATCH_REQUESTED", UUID.randomUUID(), "{}", 1);
+		StreamOperations<String, Object, Object> stream = mock(StreamOperations.class);
+		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
+		when(redis.opsForStream()).thenReturn(stream);
+		when(stream.add(any())).thenThrow(new IllegalStateException());
+
+		int published = new OutboxPublisher(store, redis, properties, CLOCK).publishBatch();
+
+		org.junit.jupiter.api.Assertions.assertEquals(0, published);
+		verify(store).markFailed(eq(event.id()), any(), any(), isNull());
+	}
+
+	@Test
+	void shouldLeaveDeliveredEventsLeasedWhenBatchMarkingFails() {
+		OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "ORDER_READY", UUID.randomUUID(), "{}", 1);
+		when(store.claimBatch(any(), any(), any(), eq(10))).thenReturn(List.of(event));
+		when(store.markPublishedBatch(anyList(), any(), any()))
+				.thenThrow(new IllegalStateException("Database unavailable"));
+
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+				() -> new OutboxPublisher(store, redis, properties, CLOCK).publishBatch());
+
+		verify(store, never()).markFailed(any(), any(), any(), any());
 	}
 
 	@Test

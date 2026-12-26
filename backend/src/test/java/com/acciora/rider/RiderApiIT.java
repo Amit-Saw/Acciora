@@ -1,5 +1,6 @@
 package com.acciora.rider;
 
+import com.acciora.auth.application.TokenService;
 import com.acciora.auth.domain.Role;
 import com.acciora.auth.domain.User;
 import com.acciora.auth.persistence.UserRepository;
@@ -49,6 +50,9 @@ class RiderApiIT extends IntegrationTestSupport {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private TokenService tokens;
 
 	private Rider rider;
 	private Rider otherRider;
@@ -120,6 +124,45 @@ class RiderApiIT extends IntegrationTestSupport {
 	void shouldConcealOtherRidersLocationUpdate() throws Exception {
 		sendLocation(otherRiderToken, rider.getId(), 21.1, 79.1).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("RIDER_NOT_FOUND"));
+		assertTrue(store.find(rider.getId()).isEmpty());
+	}
+
+	@Test
+	void shouldRejectHeartbeatForDisabledRiderAfterTokenWasIssued() throws Exception {
+		rider.disable();
+		riders.saveAndFlush(rider);
+
+		sendLocation(riderToken, rider.getId(), 21.1, 79.1).andExpect(status().isNotFound());
+
+		assertTrue(store.find(rider.getId()).isEmpty());
+	}
+
+	@Test
+	void shouldRejectHeartbeatForDisabledAccountAfterTokenWasIssued() throws Exception {
+		rider.getUser().disable();
+		users.saveAndFlush(rider.getUser());
+
+		sendLocation(riderToken, rider.getId(), 21.1, 79.1).andExpect(status().isNotFound());
+
+		assertTrue(store.find(rider.getId()).isEmpty());
+	}
+
+	@Test
+	void shouldRejectHeartbeatAfterRiderWasDeleted() throws Exception {
+		riders.deleteById(rider.getId());
+		riders.flush();
+
+		sendLocation(riderToken, rider.getId(), 21.1, 79.1).andExpect(status().isNotFound());
+
+		assertTrue(store.find(rider.getId()).isEmpty());
+	}
+
+	@Test
+	void shouldRejectStaleSubjectClaimEvenWhenActorIdMatches() throws Exception {
+		String staleToken = tokens.issue(otherRider.getUser(), rider.getId());
+
+		sendLocation(staleToken, rider.getId(), 21.1, 79.1).andExpect(status().isNotFound());
+
 		assertTrue(store.find(rider.getId()).isEmpty());
 	}
 

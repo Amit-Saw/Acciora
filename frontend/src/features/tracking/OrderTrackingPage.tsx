@@ -72,7 +72,7 @@ function etaLabel(state: ReturnType<typeof useOrderTracking>["state"]): string {
 	}
 	const arrival = state.estimatedArrivalAt ? ` · arrives ${new Date(state.estimatedArrivalAt).toLocaleTimeString()}` : "";
 	const quality = state.etaAvailability && state.etaAvailability !== "AVAILABLE" ? ` (${state.etaAvailability})` : "";
-	return `${state.etaMinutes} minutes${arrival}${quality}`;
+	return `${state.etaMinutes} minutes${arrival} · approximate${quality}`;
 }
 
 function Timeline({ status }: { status: string | null }) {

@@ -75,6 +75,53 @@ class EtaCalculatorTest {
 	}
 
 	@Test
+	void shouldUseLongerOfPreparationOrTravelToRestaurant() {
+		Order order = acceptedOrder();
+		RiderLocation farther = new RiderLocation(UUID.randomUUID(), 21.0458, 79.0882, NOW, 1);
+
+		double toRestaurant = calculator.travelMinutes(farther.latitude(), farther.longitude(), 21.1458, 79.0882);
+		double toCustomer = calculator.travelMinutes(21.1458, 79.0882, order.getDeliveryLatitude(),
+				order.getDeliveryLongitude());
+		assertTrue(toRestaurant > 15);
+		assertEquals((int) Math.ceil(toRestaurant + 2 + toCustomer),
+				calculator.calculate(order, farther, NOW).minutes());
+	}
+
+	@Test
+	void shouldDropPreparationWaitAfterOrderIsReady() {
+		Order order = acceptedOrder();
+		RiderLocation atRestaurant = new RiderLocation(UUID.randomUUID(), 21.1458, 79.0882, NOW, 1);
+		int whilePreparing = calculator.calculate(order, atRestaurant, NOW).minutes();
+
+		order.transitionTo(OrderStatus.READY, Role.RESTAURANT, NOW, null);
+
+		assertEquals(15, whilePreparing - calculator.calculate(order, atRestaurant, NOW).minutes());
+	}
+
+	@Test
+	void shouldDecreaseDeliveryEtaWhenRiderMovesCloserAfterPickup() {
+		Order order = pickedUpOrder();
+		RiderLocation farther = new RiderLocation(UUID.randomUUID(), 21.2, 79.2, NOW, 1);
+		RiderLocation closer = new RiderLocation(farther.riderId(), 22.0, 80.0, NOW, 2);
+		RiderLocation atCustomer = new RiderLocation(farther.riderId(), order.getDeliveryLatitude(),
+				order.getDeliveryLongitude(), NOW, 3);
+
+		assertTrue(calculator.calculate(order, farther, NOW).minutes()
+				> calculator.calculate(order, closer, NOW).minutes());
+		assertEquals(0, calculator.calculate(order, atCustomer, NOW).minutes());
+	}
+
+	@Test
+	void shouldMarkLocationStaleAtOfflineThreshold() {
+		Order order = pickedUpOrder();
+		RiderLocation fresh = new RiderLocation(UUID.randomUUID(), 21.1, 79.1, NOW.minusSeconds(59), 1);
+		RiderLocation stale = new RiderLocation(fresh.riderId(), 21.1, 79.1, NOW.minusSeconds(60), 2);
+
+		assertEquals(EtaAvailability.AVAILABLE, calculator.calculate(order, fresh, NOW).availability());
+		assertEquals(EtaAvailability.STALE, calculator.calculate(order, stale, NOW).availability());
+	}
+
+	@Test
 	void shouldReportZeroForDeliveredOrder() {
 		Order order = pickedUpOrder();
 		order.transitionTo(OrderStatus.DELIVERED, Role.RIDER, NOW, null);

@@ -62,6 +62,9 @@ public class TrackingEventDispatcher implements MessageListener {
 		catch (IllegalArgumentException exception) {
 			return;
 		}
+		if (!registry.hasSubscribers()) {
+			return;
+		}
 		if ("RIDER_OFFLINE".equals(eventType) && "RIDER".equals(aggregateType)) {
 			notifyRiderOffline(aggregateId);
 			return;

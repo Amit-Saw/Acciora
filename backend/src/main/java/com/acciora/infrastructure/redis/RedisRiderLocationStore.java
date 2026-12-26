@@ -10,9 +10,11 @@ import org.springframework.data.geo.GeoResult;
 import org.springframework.data.geo.GeoResults;
 import org.springframework.data.geo.Metrics;
 import org.springframework.data.redis.connection.RedisGeoCommands;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.domain.geo.GeoReference;
+import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -30,7 +32,7 @@ import java.util.UUID;
 @Component
 public class RedisRiderLocationStore implements RiderLocationStore {
 
-	private static final DefaultRedisScript<Long> UPDATE_SCRIPT = loadScript("redis/rider-location-update.lua");
+	private static final DefaultRedisScript<List> UPDATE_SCRIPT = loadListScript("redis/rider-location-update.lua");
 
 	private static final DefaultRedisScript<List> CLEANUP_SCRIPT = loadListScript("redis/rider-location-cleanup.lua");
 
@@ -48,17 +50,34 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 
 	@Override
 	public long update(UUID riderId, double latitude, double longitude, Instant clientTimestamp, Duration freshness) {
+		return updateAndReturn(riderId, latitude, longitude, clientTimestamp, freshness)
+				.map(RiderLocation::sequence)
+				.orElse(0L);
+	}
+
+	@Override
+	public Optional<RiderLocation> updateAndReturn(UUID riderId, double latitude, double longitude,
+			Instant clientTimestamp, Duration freshness) {
 		validateCoordinates(latitude, longitude);
 		if (freshness.isNegative() || freshness.isZero()) {
 			throw new IllegalArgumentException("Freshness duration must be positive");
 		}
-		Long sequence = redis.execute(UPDATE_SCRIPT,
+		long serverMillis = clock.millis();
+		List<?> result = redis.execute(UPDATE_SCRIPT,
 				List.of(locationKey(riderId), geoKey(), sequenceKey(riderId), freshKey(riderId), lastSeenKey()),
 				riderId.toString(), Double.toString(latitude), Double.toString(longitude),
-				clientTimestamp == null ? "" : clientTimestamp.toString(), Long.toString(clock.millis()),
+				clientTimestamp == null ? "" : clientTimestamp.toString(), Long.toString(serverMillis),
 				Long.toString(freshness.toMillis()));
-
-		return sequence == null ? 0 : sequence;
+		if (result == null || result.isEmpty()) {
+			return Optional.empty();
+		}
+		long sequence = Long.parseLong(result.get(0).toString());
+		if (sequence == 0) {
+			return Optional.empty();
+		}
+		long committedMillis = result.size() > 1 ? Long.parseLong(result.get(1).toString()) : serverMillis;
+		return Optional.of(new RiderLocation(riderId, latitude, longitude,
+				Instant.ofEpochMilli(committedMillis), sequence));
 	}
 
 	@Override
@@ -85,11 +104,26 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 		if (results == null) {
 			return riders;
 		}
-		for (GeoResult<RedisGeoCommands.GeoLocation<String>> result : results) {
-			UUID riderId = UUID.fromString(result.getContent().getName());
-			// GEO membership does not imply freshness: verify the marker independently.
-			if (Boolean.TRUE.equals(redis.hasKey(freshKey(riderId)))) {
-				riders.add(new NearbyRider(riderId, result.getDistance().getValue()));
+		List<GeoResult<RedisGeoCommands.GeoLocation<String>>> candidates = results.getContent();
+		if (candidates.isEmpty()) {
+			return riders;
+		}
+		RedisSerializer<String> serializer = redis.getStringSerializer();
+		List<Object> freshMarkers = redis.executePipelined((RedisCallback<Object>) connection -> {
+			for (GeoResult<RedisGeoCommands.GeoLocation<String>> candidate : candidates) {
+				UUID riderId = UUID.fromString(candidate.getContent().getName());
+				connection.keyCommands().exists(serializer.serialize(freshKey(riderId)));
+			}
+			return null;
+		});
+		if (freshMarkers.size() != candidates.size()) {
+			throw new IllegalStateException("Redis freshness pipeline returned an unexpected result count");
+		}
+		for (int index = 0; index < candidates.size(); index++) {
+			if (Boolean.TRUE.equals(freshMarkers.get(index))) {
+				GeoResult<RedisGeoCommands.GeoLocation<String>> candidate = candidates.get(index);
+				UUID riderId = UUID.fromString(candidate.getContent().getName());
+				riders.add(new NearbyRider(riderId, candidate.getDistance().getValue()));
 			}
 		}
 		return riders;
@@ -147,18 +181,6 @@ public class RedisRiderLocationStore implements RiderLocationStore {
 
 	private String lastSeenKey() {
 		return prefix() + "riders:last-seen";
-	}
-
-	private static DefaultRedisScript<Long> loadScript(String resource) {
-		try (var input = new ClassPathResource(resource).getInputStream()) {
-			DefaultRedisScript<Long> script = new DefaultRedisScript<>();
-			script.setScriptText(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-			script.setResultType(Long.class);
-			return script;
-		}
-		catch (IOException exception) {
-			throw new UncheckedIOException("Rider location script is unavailable", exception);
-		}
 	}
 
 	private static DefaultRedisScript<List> loadListScript(String resource) {

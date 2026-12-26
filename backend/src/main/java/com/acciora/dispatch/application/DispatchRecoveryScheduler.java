@@ -1,6 +1,7 @@
 package com.acciora.dispatch.application;
 
 import com.acciora.infrastructure.messaging.OutboxProperties;
+import com.acciora.infrastructure.observability.PerformanceMetrics;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -8,6 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -39,14 +41,18 @@ public class DispatchRecoveryScheduler {
 
 	private final long streamMaxLength;
 
+	private final PerformanceMetrics metrics;
+
 	public DispatchRecoveryScheduler(DispatchJobStore store, StringRedisTemplate redis,
 			OutboxProperties properties, Clock clock,
-			@Value("${acciora.dispatch.stream-max-length:10000}") long streamMaxLength) {
+			@Value("${acciora.dispatch.stream-max-length:10000}") long streamMaxLength,
+			PerformanceMetrics metrics) {
 		this.store = store;
 		this.redis = redis;
 		this.properties = properties;
 		this.clock = clock;
 		this.streamMaxLength = streamMaxLength;
+		this.metrics = metrics;
 	}
 
 	@Scheduled(fixedDelayString = "${acciora.dispatch.recovery-interval-ms:2000}")
@@ -55,21 +61,29 @@ public class DispatchRecoveryScheduler {
 	}
 
 	public int recoverOnce() {
-		Instant now = clock.instant();
-		store.recoverExpiredLeases(now);
-		Long streamLength = redis.opsForStream().size(properties.streamKey());
-		int signalled = 0;
-		if (streamLength == null || streamLength < SIGNAL_BACKLOG_LIMIT) {
-			for (UUID orderId : store.findDueOrderIds(now, BATCH)) {
-				redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(Map.of(
-						"event_id", UUID.randomUUID().toString(), "event_type", "DISPATCH_REQUESTED",
-						"aggregate_id", orderId.toString(), "payload", "{}")));
-				signalled++;
+		long startedNanos = System.nanoTime();
+		try {
+			Instant now = clock.instant();
+			store.reconcileMissingJobs(now, BATCH);
+			store.recoverExpiredLeases(now);
+			Long streamLength = redis.opsForStream().size(properties.streamKey());
+			int signalled = 0;
+			if (streamLength == null || streamLength < SIGNAL_BACKLOG_LIMIT) {
+				for (UUID orderId : store.findDueOrderIds(now, BATCH)) {
+					redis.opsForStream().add(StreamRecords.newRecord().in(properties.streamKey()).ofMap(Map.of(
+							"event_id", UUID.randomUUID().toString(), "event_type", "DISPATCH_REQUESTED",
+							"aggregate_id", orderId.toString(), "payload", "{}")));
+					signalled++;
+				}
 			}
+			// Bound Redis memory. Redis is disposable and PostgreSQL holds authoritative
+			// job state, so a trimmed notification is regenerated on a later recovery pass.
+			redis.opsForStream().trim(properties.streamKey(), streamMaxLength, true);
+			metrics.recordRecoverySignals(signalled);
+			return signalled;
 		}
-		// Bound Redis memory. Redis is disposable and PostgreSQL holds authoritative
-		// job state, so a trimmed notification is regenerated on a later recovery pass.
-		redis.opsForStream().trim(properties.streamKey(), streamMaxLength, true);
-		return signalled;
+		finally {
+			metrics.recordRecoveryDuration(Duration.ofNanos(System.nanoTime() - startedNanos));
+		}
 	}
 }
