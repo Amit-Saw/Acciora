@@ -13,10 +13,13 @@ export default defineConfig({
 	workers: 1,
 	reporter: [["list"]],
 	use: {
-		baseURL: "https://acciora.vercel.app",
+		baseURL: process.env.E2E_BASE_URL ?? "https://acciora.vercel.app",
 		trace: "retain-on-failure"
 	},
 	projects: [
-		{ name: "mobile-chromium", use: { ...devices["Pixel 5"] } }
+		{ name: "mobile-chromium", use: { ...devices["Pixel 5"] } },
+		...(process.env.E2E_BASE_URL
+			? [{ name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } }]
+			: [])
 	]
 });

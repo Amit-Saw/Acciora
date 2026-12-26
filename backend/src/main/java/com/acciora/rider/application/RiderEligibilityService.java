@@ -5,7 +5,6 @@ import com.acciora.rider.location.NearbyRider;
 import com.acciora.rider.location.RiderLocationStore;
 import com.acciora.rider.persistence.RiderRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
@@ -31,7 +30,6 @@ public class RiderEligibilityService {
 	 * rider identifier. Freshness comes from Redis; availability, enablement and
 	 * capacity come from authoritative database state in one bounded batch query.
 	 */
-	@Transactional(readOnly = true)
 	public List<NearbyRider> eligibleNearbyRiders(double latitude, double longitude, double radiusKm, int limit) {
 		List<NearbyRider> nearby = locations.findNearby(latitude, longitude, radiusKm, limit);
 		if (nearby.isEmpty()) {

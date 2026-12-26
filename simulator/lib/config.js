@@ -19,7 +19,14 @@ export const defaults = {
 	requestTimeoutMs: 20000,
 	locationIntervalMs: 5000,
 	pollIntervalMs: 1000,
+	readyPollIntervalMs: 300,
 	prepDelayMs: 1500,
+	submitConcurrency: 32,
+	heartbeatConcurrency: 32,
+	pollConcurrency: 32,
+	readyConcurrency: 16,
+	staggerHeartbeats: false,
+	strictDeadlines: true,
 	seed: 42,
 	ignoreOfferRatio: 0,
 	offlineRiderRatio: 0,
@@ -27,13 +34,17 @@ export const defaults = {
 	webhookSecret: process.env.PAYMENT_WEBHOOK_SECRET ?? "",
 	report: null,
 	allowRemote: false,
-	quiet: false
+	quiet: false,
+	startupState: "unspecified",
+	appVersion: process.env.ACCIORA_APP_VERSION ?? "NOT_PROVIDED",
+	benchmarkRunId: null
 };
 
 const numeric = new Set(["riders", "restaurants", "customers", "orders", "riderCapacity", "arrivalRate",
-	"timeoutSeconds", "requestTimeoutMs", "locationIntervalMs", "pollIntervalMs", "prepDelayMs", "seed",
-	"ignoreOfferRatio", "offlineRiderRatio", "nearLat", "nearLng"]);
-const boolean = new Set(["completeDeliveries", "allowRemote", "quiet"]);
+	"timeoutSeconds", "requestTimeoutMs", "locationIntervalMs", "pollIntervalMs", "readyPollIntervalMs",
+	"prepDelayMs", "submitConcurrency", "heartbeatConcurrency", "pollConcurrency", "readyConcurrency",
+	"seed", "ignoreOfferRatio", "offlineRiderRatio", "nearLat", "nearLng"]);
+const boolean = new Set(["completeDeliveries", "allowRemote", "quiet", "staggerHeartbeats", "strictDeadlines"]);
 
 /** Parses `--key value` / `--flag` pairs and merges a scenario preset with explicit overrides. */
 export function loadConfig(argv) {
@@ -96,6 +107,9 @@ function validate(config) {
 	}
 	if (config.offlineRiderRatio < 0 || config.offlineRiderRatio > 1) {
 		throw new Error("--offline-rider-ratio must be between 0 and 1");
+	}
+	if (!["cold", "warm", "unspecified"].includes(config.startupState)) {
+		throw new Error("--startup-state must be cold, warm, or unspecified");
 	}
 	const url = new URL(config.baseUrl);
 	const local = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);

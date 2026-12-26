@@ -1,0 +1,28 @@
+# Altare Docker App image: Acciora backend with a co-located Redis 7.
+# Altare Docker Apps run one linux/amd64 image (no Compose / multi-container),
+# so Redis and the JVM share the app allocation and talk over loopback.
+# Build context is backend/ (see .github/workflows/publish-backend-image.yml).
+
+# Build stage: reproducible jar from the Maven wrapper.
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /workspace
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw -B -ntp -q dependency:go-offline
+COPY src src
+RUN ./mvnw -B -ntp -q package -DskipTests
+
+# Runtime stage: JRE 25 + Redis 7, non-root user.
+FROM eclipse-temurin:25-jre
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends redis-server \
+	&& rm -rf /var/lib/apt/lists/*
+RUN groupadd --system acciora && useradd --system --gid acciora --no-create-home acciora
+WORKDIR /app
+COPY --from=build /workspace/target/backend-*.jar app.jar
+COPY docker-entrypoint.altare.sh entrypoint.sh
+RUN chmod +x entrypoint.sh && mkdir -p /data && chown -R acciora:acciora /app /data
+USER acciora
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55"
+EXPOSE 8080
+ENTRYPOINT ["/app/entrypoint.sh"]

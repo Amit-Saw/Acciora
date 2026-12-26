@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -36,12 +37,20 @@ public class OutboxEventStore {
 				leaseToken, Timestamp.from(leaseUntil), Timestamp.from(now), Timestamp.from(now), batchSize);
 	}
 
-	public boolean markPublished(UUID id, UUID leaseToken, Instant publishedAt) {
+	public int markPublishedBatch(List<UUID> ids, UUID leaseToken, Instant publishedAt) {
+		if (ids.isEmpty()) {
+			return 0;
+		}
+		String placeholders = String.join(", ", java.util.Collections.nCopies(ids.size(), "?"));
+		List<Object> parameters = new ArrayList<>(ids.size() + 2);
+		parameters.add(Timestamp.from(publishedAt));
+		parameters.add(leaseToken);
+		parameters.addAll(ids);
 		return jdbc.update("""
 				UPDATE outbox_events
 				SET status = 'PUBLISHED', published_at = ?, lease_until = NULL, lease_token = NULL
-				WHERE id = ? AND lease_token = ?
-				""", Timestamp.from(publishedAt), id, leaseToken) == 1;
+				WHERE lease_token = ? AND id IN (%s)
+				""".formatted(placeholders), parameters.toArray());
 	}
 
 	public boolean markFailed(UUID id, UUID leaseToken, Instant retryAt, String error) {

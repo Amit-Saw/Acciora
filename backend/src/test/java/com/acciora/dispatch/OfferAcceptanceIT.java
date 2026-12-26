@@ -20,8 +20,12 @@ import com.acciora.rider.location.RiderLocationStore;
 import com.acciora.rider.persistence.RiderRepository;
 import com.acciora.testsupport.IntegrationTestSupport;
 import com.jayway.jsonpath.JsonPath;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -157,6 +161,34 @@ class OfferAcceptanceIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldLogConflictCodeCorrelationAndTransactionTimings() throws Exception {
+		String requestId = "acc045-offer-conflict-test";
+		jdbc.update("UPDATE rider_offers SET created_at = now() - interval '60 seconds',"
+				+ " expires_at = now() - interval '1 second' WHERE id = ?", offer.getId());
+		entityManager.clear();
+		Logger logger = (Logger) LoggerFactory.getLogger(com.acciora.dispatch.application.OfferAcceptanceService.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.addAppender(appender);
+		try {
+			accept(riderToken, rider.getId(), offer.getId(), requestId).andExpect(status().isConflict())
+					.andExpect(jsonPath("$.code").value("OFFER_EXPIRED"));
+		}
+		finally {
+			logger.detachAppender(appender);
+			appender.stop();
+		}
+		String message = appender.list.stream().map(ILoggingEvent::getFormattedMessage)
+				.filter(line -> line.contains("OFFER_ACCEPTANCE_CONFLICT"))
+				.findFirst().orElse("");
+		assertTrue(message.contains("code=OFFER_EXPIRED"), message);
+		assertTrue(message.contains("requestId=" + requestId), message);
+		assertTrue(message.contains("offerId=" + offer.getId()), message);
+		assertTrue(message.contains("elapsedBeforeConflictMs="), message);
+		assertTrue(message.contains("orderLockMs="), message);
+	}
+
+	@Test
 	void shouldConcealOtherRidersOffer() throws Exception {
 		accept(otherRiderToken, offer.getId()).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("OFFER_NOT_FOUND"));
@@ -228,8 +260,17 @@ class OfferAcceptanceIT extends IntegrationTestSupport {
 	}
 
 	private ResultActions accept(String token, java.util.UUID riderId, java.util.UUID offerId) throws Exception {
-		return mvc.perform(post("/api/riders/{id}/offers/{offerId}/accept", riderId, offerId)
-				.header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{}"));
+		return accept(token, riderId, offerId, null);
+	}
+
+	private ResultActions accept(String token, java.util.UUID riderId, java.util.UUID offerId, String requestId)
+			throws Exception {
+		var request = post("/api/riders/{id}/offers/{offerId}/accept", riderId, offerId)
+				.header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content("{}");
+		if (requestId != null) {
+			request.header("X-Request-ID", requestId);
+		}
+		return mvc.perform(request);
 	}
 
 	private Rider createRider(String email, String name, int capacity) {

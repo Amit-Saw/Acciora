@@ -115,6 +115,36 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldKeepUsingNearestRiderWhilePendingOffersLeaveCapacity() {
+		Rider near = rider(true, 2);
+		Rider far = rider(true, 2);
+		locations.update(far.getId(), LAT + 0.02, LNG, null, Duration.ofSeconds(60));
+		locations.update(near.getId(), LAT + 0.001, LNG, null, Duration.ofSeconds(60));
+		assertTrue(assignment.createOffer(order.getId(), job.getId(), leaseToken));
+
+		User buyer2 = users.save(new User("assignment-buyer2@example.com", "hash", Role.CUSTOMER, true));
+		Customer customer2 = customers.save(new Customer(buyer2, "Buyer2"));
+		User owner2 = users.save(new User("assignment-owner2@example.com", "hash", Role.RESTAURANT, true));
+		Restaurant restaurant2 = restaurants.save(new Restaurant(owner2, "Kitchen2", LAT, LNG, null));
+		Order secondOrder = orders.saveAndFlush(
+				new Order(customer2, restaurant2, BigDecimal.TEN, "INR", 21.2, 79.2, null));
+		secondOrder.confirmPayment(Instant.now());
+		secondOrder.transitionTo(OrderStatus.ACCEPTED, Role.RESTAURANT, Instant.now(), null);
+		orders.saveAndFlush(secondOrder);
+		DispatchJob secondJob = jobs.saveAndFlush(new DispatchJob(secondOrder));
+		UUID secondLease = UUID.randomUUID();
+		store.claim(secondOrder.getId(), secondLease, Instant.now(), Instant.now().plusSeconds(30)).orElseThrow();
+
+		assertTrue(assignment.createOffer(secondOrder.getId(), secondJob.getId(), secondLease));
+
+		var secondOffer = offers.findAll().stream()
+				.filter(offer -> offer.getOrder().getId().equals(secondOrder.getId()))
+				.findFirst().orElseThrow();
+		assertEquals(near.getId(), secondOffer.getRider().getId(),
+				"an existing pending offer must not exclude the nearest rider while capacity remains");
+	}
+
+	@Test
 	void shouldReturnFalseWhenNoCandidateIsAvailable() {
 		assertFalse(assignment.createOffer(order.getId(), job.getId(), leaseToken));
 		assertEquals(0, offers.count());
@@ -131,6 +161,12 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 		DispatchJob placedJob = jobs.saveAndFlush(new DispatchJob(placed));
 
 		rider(true, 2);
+
+		assertFalse(assignment.createOffer(placed.getId(), placedJob.getId(), leaseToken));
+		assertEquals(0, offers.count());
+
+		placed.confirmPayment(Instant.now());
+		orders.saveAndFlush(placed);
 
 		assertFalse(assignment.createOffer(placed.getId(), placedJob.getId(), leaseToken));
 		assertEquals(0, offers.count());

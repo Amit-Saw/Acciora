@@ -2,11 +2,13 @@ package com.acciora.dispatch.application;
 
 import com.acciora.dispatch.messaging.DispatchMessage;
 import com.acciora.dispatch.messaging.DispatchMessageHandler;
+import com.acciora.infrastructure.observability.PerformanceMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,10 +31,14 @@ public class DispatchWorker implements DispatchMessageHandler {
 
 	private final Clock clock;
 
-	public DispatchWorker(DispatchJobStore store, DispatchAssignmentService assignmentService, Clock clock) {
+	private final PerformanceMetrics metrics;
+
+	public DispatchWorker(DispatchJobStore store, DispatchAssignmentService assignmentService, Clock clock,
+			PerformanceMetrics metrics) {
 		this.store = store;
 		this.assignmentService = assignmentService;
 		this.clock = clock;
+		this.metrics = metrics;
 	}
 
 	@Override
@@ -51,6 +57,7 @@ public class DispatchWorker implements DispatchMessageHandler {
 			return; // another worker owns an unexpired lease
 		}
 		DispatchJobClaim job = claim.get();
+		long startedNanos = System.nanoTime();
 		try {
 			boolean offered = assignmentService.createOffer(job.orderId(), job.id(), leaseToken);
 			if (!offered) {
@@ -64,6 +71,9 @@ public class DispatchWorker implements DispatchMessageHandler {
 					clock.instant());
 			log.warn("Dispatch job {} failed; message remains pending", job.id());
 			throw exception;
+		}
+		finally {
+			metrics.recordWorkerDuration(Duration.ofNanos(System.nanoTime() - startedNanos));
 		}
 	}
 

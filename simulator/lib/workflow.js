@@ -1,5 +1,6 @@
 import { signedPayment } from "./payments.js";
 import { limiter, seededRandom, sleep } from "./util.js";
+import { latencySummary } from "./metrics.js";
 import { ApiError } from "./api.js";
 
 /**
@@ -11,25 +12,31 @@ import { ApiError } from "./api.js";
  */
 export class Simulation {
 
-	constructor({ api, config, actors, metrics }) {
+	constructor({ api, config, actors, metrics, startedAt = new Date() }) {
 		this.api = api;
 		this.config = config;
 		this.actors = actors;
 		this.metrics = metrics;
 		this.random = seededRandom(config.seed);
-		this.runId = crypto.randomUUID();
-		this.startedAt = new Date();
+		this.runId = config.benchmarkRunId ?? crypto.randomUUID();
+		this.startedAt = startedAt;
 		this.orders = new Map();
-		this.riders = new Map(actors.riders.map(rider => [rider.id, {
+		this.riders = new Map(actors.riders.map((rider, index) => [rider.id, {
 			...rider,
+			index,
 			active: 0,
 			delivered: 0,
 			ignoring: this.random() < config.ignoreOfferRatio,
 			offline: this.random() < config.offlineRiderRatio,
 			rejectedOffers: 0,
-			maxObservedActive: 0
+			maxObservedActive: 0,
+			heartbeatInFlight: false,
+			pollInFlight: false,
+			lastHeartbeatStartedAt: null,
+			missedHeartbeats: 0
 		}]));
 		this.offers = { observed: 0, accepted: 0, rejected: 0, ignored: 0, stale: 0 };
+		this.offerConflicts = [];
 		this.unexpectedErrors = [];
 		this.capacityViolations = 0;
 		this.counterInconsistencies = 0;
@@ -45,15 +52,43 @@ export class Simulation {
 		this.inflight = new Set();
 		this.handledOffers = new Set();
 		this.heartbeatTimer = null;
-		this.submitLimiter = limiter(32);
-		this.httpLimiter = limiter(32);
+		this.riderTimers = new Set();
+		this.heartbeatBatchRunning = false;
+		this.heartbeatEvents = [];
+		this.submitLimiter = limiter(config.submitConcurrency ?? 32);
+		this.heartbeatLimiter = limiter(config.heartbeatConcurrency ?? 32);
+		this.pollLimiter = limiter(config.pollConcurrency ?? 32);
+		this.readyLimiter = limiter(config.readyConcurrency ?? 16);
+		this.scheduling = {
+			scheduledRequests: 0,
+			startedRequests: 0,
+			completedRequests: 0,
+			outstandingRequests: 0,
+			maxOutstandingRequests: 0,
+			overlappingHeartbeatBatches: 0,
+			missedHeartbeatDeadlines: 0,
+			heartbeatDelaysMs: [],
+			heartbeatIntervalsMs: []
+		};
 	}
 
 	async run() {
-		await this.heartbeatOnce();
-		this.heartbeatTimer = setInterval(() => {
-			this.track(this.heartbeatOnce());
-		}, this.config.locationIntervalMs);
+		if (this.config.staggerHeartbeats) {
+			this.startStaggeredHeartbeats();
+		} else {
+			const intervalMs = this.config.locationIntervalMs;
+			const firstDueAtMs = Date.now();
+			let tick = 1;
+			this.heartbeatTimer = setInterval(() => {
+				if (this.stopped) {
+					return;
+				}
+				const dueAtMs = firstDueAtMs + tick * intervalMs;
+				tick++;
+				this.track(this.heartbeatOnce(dueAtMs));
+			}, intervalMs);
+			await this.heartbeatOnce(firstDueAtMs);
+		}
 		for (const rider of this.riders.values()) {
 			this.track(this.riderLoop(rider));
 		}
@@ -73,7 +108,33 @@ export class Simulation {
 	async stop() {
 		this.stopped = true;
 		clearInterval(this.heartbeatTimer);
+		this.heartbeatTimer = null;
+		for (const timer of this.riderTimers) {
+			clearTimeout(timer);
+			clearInterval(timer);
+		}
+		this.riderTimers.clear();
 		await Promise.allSettled([...this.inflight]);
+	}
+
+	recordRequestStart() {
+		this.scheduling.startedRequests++;
+		this.scheduling.outstandingRequests++;
+		if (this.scheduling.outstandingRequests > this.scheduling.maxOutstandingRequests) {
+			this.scheduling.maxOutstandingRequests = this.scheduling.outstandingRequests;
+		}
+	}
+
+	recordRequestEnd() {
+		this.scheduling.completedRequests++;
+		this.scheduling.outstandingRequests = Math.max(0, this.scheduling.outstandingRequests - 1);
+	}
+
+	totalQueued() {
+		return this.submitLimiter.stats().queued
+			+ this.heartbeatLimiter.stats().queued
+			+ this.pollLimiter.stats().queued
+			+ this.readyLimiter.stats().queued;
 	}
 
 	// ---------------------------------------------------------------- orders
@@ -181,27 +242,142 @@ export class Simulation {
 
 	// ---------------------------------------------------------------- riders
 
-	async heartbeatOnce() {
-		await Promise.all([...this.riders.values()].filter(rider => !rider.offline).map(rider =>
-			this.httpLimiter(async () => {
+	startStaggeredHeartbeats() {
+		const riders = [...this.riders.values()].filter(rider => !rider.offline);
+		const intervalMs = this.config.locationIntervalMs;
+		const stepMs = riders.length > 0 ? intervalMs / riders.length : 0;
+		const startedAtMs = Date.now();
+		for (let i = 0; i < riders.length; i++) {
+			const rider = riders[i];
+			const offsetMs = Math.round(i * stepMs);
+			const firstDueAtMs = startedAtMs + offsetMs;
+			const initialTimer = setTimeout(() => {
+				if (this.stopped) {
+					return;
+				}
+				this.track(this.sendRiderHeartbeat(rider, firstDueAtMs));
+				let tick = 1;
+				const recurring = setInterval(() => {
+					if (this.stopped) {
+						return;
+					}
+					this.track(this.sendRiderHeartbeat(rider, firstDueAtMs + tick * intervalMs));
+					tick++;
+				}, intervalMs);
+				this.riderTimers.add(recurring);
+			}, offsetMs);
+			this.riderTimers.add(initialTimer);
+		}
+	}
+
+	async heartbeatOnce(dueAtMs = Date.now()) {
+		if (this.stopped) {
+			return;
+		}
+		if (this.heartbeatBatchRunning) {
+			this.scheduling.overlappingHeartbeatBatches++;
+			const missed = [...this.riders.values()].filter(rider => !rider.offline && rider.heartbeatInFlight);
+			this.scheduling.missedHeartbeatDeadlines += missed.length;
+			for (const rider of missed) {
+				this.heartbeatEvents.push({
+					kind: "missed_in_flight",
+					rider_index: rider.index,
+					scheduled_at: new Date(dueAtMs).toISOString(),
+					observed_at: new Date().toISOString(),
+					previous_started_at: rider.lastHeartbeatStartedAt === null
+						? null : new Date(rider.lastHeartbeatStartedAt).toISOString()
+				});
+			}
+			return;
+		}
+		this.heartbeatBatchRunning = true;
+		try {
+			await Promise.all([...this.riders.values()].filter(rider => !rider.offline)
+				.map(rider => this.sendRiderHeartbeat(rider, dueAtMs)));
+		}
+		finally {
+			this.heartbeatBatchRunning = false;
+		}
+	}
+
+	async sendRiderHeartbeat(rider, dueAtMs) {
+		if (this.stopped) {
+			return;
+		}
+		if (rider.heartbeatInFlight) {
+			this.scheduling.missedHeartbeatDeadlines++;
+			rider.missedHeartbeats++;
+			this.heartbeatEvents.push({
+				kind: "missed_in_flight",
+				rider_index: rider.index,
+				scheduled_at: new Date(dueAtMs).toISOString(),
+				observed_at: new Date().toISOString(),
+				previous_started_at: rider.lastHeartbeatStartedAt === null
+					? null : new Date(rider.lastHeartbeatStartedAt).toISOString()
+			});
+			return;
+		}
+		this.scheduling.scheduledRequests++;
+		rider.heartbeatInFlight = true;
+		let startedAt = null;
+		let completedAt = null;
+		let durationMs = null;
+		let outcome = "not_started";
+		try {
+			await this.heartbeatLimiter(async () => {
+				if (this.stopped) {
+					return;
+				}
+				startedAt = Date.now();
+				this.scheduling.heartbeatDelaysMs.push(Math.max(0, startedAt - dueAtMs));
+				if (rider.lastHeartbeatStartedAt !== null) {
+					this.scheduling.heartbeatIntervalsMs.push(startedAt - rider.lastHeartbeatStartedAt);
+				}
+				rider.lastHeartbeatStartedAt = startedAt;
+				const startedMonotonic = performance.now();
+				outcome = "network";
+				this.recordRequestStart();
 				try {
-					await this.api.post("heartbeat", `/api/riders/${rider.id}/location`, {
+					const response = await this.api.post("heartbeat", `/api/riders/${rider.id}/location`, {
 						token: rider.token,
 						body: {
 							lat: this.config.nearLat + (this.random() - 0.5) * 0.01,
 							lng: this.config.nearLng + (this.random() - 0.5) * 0.01
 						}
 					});
+					outcome = response.status ?? 200;
 				}
-				catch {
+				catch (error) {
 					// Metrics records the failure; dispatch simply treats the rider as stale.
+					outcome = error instanceof ApiError ? error.status : "network";
 				}
-			})));
+				finally {
+					completedAt = Date.now();
+					durationMs = Math.round((performance.now() - startedMonotonic) * 100) / 100;
+					this.recordRequestEnd();
+				}
+			});
+		}
+		finally {
+			if (startedAt !== null && completedAt !== null) {
+				this.heartbeatEvents.push({
+					kind: "sent",
+					rider_index: rider.index,
+					scheduled_at: new Date(dueAtMs).toISOString(),
+					started_at: new Date(startedAt).toISOString(),
+					completed_at: new Date(completedAt).toISOString(),
+					start_delay_ms: Math.max(0, startedAt - dueAtMs),
+					request_ms: durationMs,
+					outcome
+				});
+			}
+			rider.heartbeatInFlight = false;
+		}
 	}
 
 	async riderLoop(rider) {
 		while (!this.stopped) {
-			if (!rider.offline) {
+			if (!rider.offline && !rider.pollInFlight) {
 				await this.pollOffers(rider);
 			}
 			await sleep(this.config.pollIntervalMs);
@@ -209,14 +385,30 @@ export class Simulation {
 	}
 
 	async pollOffers(rider) {
+		if (rider.pollInFlight) {
+			return;
+		}
+		rider.pollInFlight = true;
 		let offers;
 		try {
-			offers = (await this.api.get("listOffers", `/api/riders/${rider.id}/offers`, {
-				token: rider.token
-			})).body.offers ?? [];
+			this.scheduling.scheduledRequests++;
+			offers = await this.pollLimiter(async () => {
+				this.recordRequestStart();
+				try {
+					return (await this.api.get("listOffers", `/api/riders/${rider.id}/offers`, {
+						token: rider.token
+					})).body.offers ?? [];
+				}
+				finally {
+					this.recordRequestEnd();
+				}
+			});
 		}
 		catch {
 			return;
+		}
+		finally {
+			rider.pollInFlight = false;
 		}
 		for (const offer of offers) {
 			if (this.handledOffers.has(offer.offer_id) || rider.active >= rider.capacity) {
@@ -236,12 +428,17 @@ export class Simulation {
 				this.offers.ignored++;
 				continue;
 			}
+			const queuedAt = Date.now();
+			let startedAt = null;
 			try {
-				const accepted = await this.api.post("acceptOffer",
-					`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
-						token: rider.token,
-						body: {}
-					});
+				const accepted = await this.submitLimiter(() => {
+					startedAt = Date.now();
+					return this.api.post("acceptOffer",
+						`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
+							token: rider.token,
+							body: {}
+						});
+				});
 				this.offers.accepted++;
 				rider.active++;
 				this.peakActiveAssignments = Math.max(this.peakActiveAssignments,
@@ -259,6 +456,16 @@ export class Simulation {
 			}
 			catch (error) {
 				rider.rejectedOffers++;
+				if (error instanceof ApiError && error.status === 409) {
+					this.offerConflicts.push({
+						offer_id: safeDiagnosticValue(offer.offer_id, /^[0-9a-f-]{36}$/i),
+						request_id: safeDiagnosticValue(error.body?.request_id, /^[A-Za-z0-9._-]{1,128}$/),
+						code: safeDiagnosticValue(error.code(), /^[A-Z][A-Z0-9_]{0,63}$/),
+						queued_at: queuedAt,
+						started_at: startedAt,
+						completed_at: Date.now()
+					});
+				}
 				if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
 					this.offers.rejected++;
 				}
@@ -302,10 +509,20 @@ export class Simulation {
 
 	async awaitReady(order, rider) {
 		const deadline = Date.now() + this.config.timeoutSeconds * 1000;
+		const pollDelayMs = this.config.readyPollIntervalMs ?? 300;
 		while (!this.stopped && Date.now() < deadline) {
 			try {
-				const { body } = await this.api.get("getOrder", `/api/orders/${order.id}`, {
-					token: rider.token
+				this.scheduling.scheduledRequests++;
+				const { body } = await this.readyLimiter(async () => {
+					this.recordRequestStart();
+					try {
+						return await this.api.get("getOrder", `/api/orders/${order.id}`, {
+							token: rider.token
+						});
+					}
+					finally {
+						this.recordRequestEnd();
+					}
 				});
 				if (body.status === "READY") {
 					return true;
@@ -318,7 +535,7 @@ export class Simulation {
 			catch {
 				// Retry until the deadline; a transient read failure is not success.
 			}
-			await sleep(300);
+			await sleep(pollDelayMs);
 		}
 		return false;
 	}
@@ -349,7 +566,7 @@ export class Simulation {
 	}
 
 	async verifyFinalRiderState() {
-		for (const rider of this.riders.values()) {
+		await Promise.all([...this.riders.values()].map(rider => this.pollLimiter(async () => {
 			try {
 				const { body } = await this.api.get("getRiderProfile", `/api/riders/${rider.id}`, {
 					token: rider.token
@@ -367,7 +584,7 @@ export class Simulation {
 			catch {
 				// The failure is already recorded by the API metrics.
 			}
-		}
+		})));
 	}
 
 	// ----------------------------------------------------------------- report
@@ -392,6 +609,9 @@ export class Simulation {
 		const finishedAt = new Date();
 		return {
 			scenario: this.config.scenario,
+			run_id: this.runId,
+			startup_state: this.config.startupState,
+			application_version: this.config.appVersion,
 			base_url: this.config.baseUrl,
 			started_at: this.startedAt.toISOString(),
 			finished_at: finishedAt.toISOString(),
@@ -417,6 +637,7 @@ export class Simulation {
 				not_created: submitted - count(order => order.created)
 			},
 			offers: this.offers,
+			offer_conflicts: this.offerConflicts,
 			workload: {
 				submission_window_seconds: this.submissionWindowSeconds,
 				peak_backlog: this.peakBacklog,
@@ -432,7 +653,27 @@ export class Simulation {
 			unexpected_errors: this.unexpectedErrors,
 			failures: this.metrics.failuresSummary(),
 			latency_ms: this.metrics.summary(),
+			external_http: this.metrics.requestStats((finishedAt - this.startedAt) / 1000),
 			integrity,
+			scheduling: {
+				scheduled_requests: this.scheduling.scheduledRequests,
+				started_requests: this.scheduling.startedRequests,
+				completed_requests: this.scheduling.completedRequests,
+				outstanding_requests: this.scheduling.outstandingRequests,
+				max_outstanding_requests: this.scheduling.maxOutstandingRequests,
+				queued_requests: this.totalQueued(),
+				overlapping_heartbeat_batches: this.scheduling.overlappingHeartbeatBatches,
+				missed_heartbeat_deadlines: this.scheduling.missedHeartbeatDeadlines,
+				heartbeat_delay_ms: latencySummary(this.scheduling.heartbeatDelaysMs),
+				heartbeat_interval_ms: latencySummary(this.scheduling.heartbeatIntervalsMs),
+				heartbeat_events: this.heartbeatEvents,
+				limiter_peaks: {
+					submit: this.submitLimiter.stats(),
+					heartbeat: this.heartbeatLimiter.stats(),
+					poll: this.pollLimiter.stats(),
+					ready: this.readyLimiter.stats()
+				}
+			},
 			pending_orders: orders.filter(order => !order.delivered && !order.cancelled).slice(0, 20).map(order => ({
 				id: order.id,
 				ready: order.ready,
@@ -441,12 +682,19 @@ export class Simulation {
 				assignments: order.assignmentIds.size,
 				last_error: order.lastError
 			})),
-			passed: integrityClean && workflowComplete,
+			deadlines_met: this.scheduling.missedHeartbeatDeadlines === 0,
+			passed: integrityClean && workflowComplete
+				&& (!this.config.strictDeadlines
+					|| (this.scheduling.missedHeartbeatDeadlines === 0 && this.metrics.failureCount() === 0)),
 			pass_criteria: this.config.completeDeliveries
-				? "all submitted orders delivered and integrity counters zero"
-				: "at least one order assigned and integrity counters zero"
+				? "all submitted orders delivered, integrity counters zero, and strict gates met when enabled"
+				: "at least one order assigned, integrity counters zero, and strict gates met when enabled"
 		};
 	}
+}
+
+function safeDiagnosticValue(value, pattern) {
+	return typeof value === "string" && pattern.test(value) ? value : null;
 }
 
 function publicConfig(config) {

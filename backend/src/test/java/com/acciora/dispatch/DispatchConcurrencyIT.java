@@ -329,6 +329,21 @@ class DispatchConcurrencyIT extends IntegrationTestSupport {
 	}
 
 	@Test
+	void shouldReconcileMissingJobOnceAcrossConcurrentRecoveryWorkers() throws Exception {
+		Fixture fixture = createAcceptedOrderWithOffer(1, Instant.now().plusSeconds(60), null);
+		jdbc.update("DELETE FROM rider_offers WHERE id = ?", fixture.offer().getId());
+		jdbc.update("DELETE FROM dispatch_jobs WHERE id = ?", fixture.job().getId());
+
+		List<Integer> recovered = runConcurrently(
+				() -> jobStore.reconcileMissingJobs(Instant.now(), 50),
+				() -> jobStore.reconcileMissingJobs(Instant.now(), 50));
+
+		assertEquals(1, recovered.stream().mapToInt(Integer::intValue).sum());
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM dispatch_jobs WHERE order_id = ?",
+				Integer.class, fixture.order().getId()));
+	}
+
+	@Test
 	void shouldPublishEachEventOnceWithConcurrentOutboxPublishers() throws Exception {
 		List<UUID> eventIds = new ArrayList<>();
 		Instant now = Instant.now();

@@ -48,8 +48,7 @@ public class OrderLifecycleService {
 	@Transactional
 	public OrderResponse update(UUID orderId, Jwt jwt, UpdateOrderStatusRequest request) {
 		// PostgreSQL timeouts bound actual lock waits, independently of JPA hint support.
-		jdbc.execute("SET LOCAL lock_timeout = '5s'");
-		jdbc.execute("SET LOCAL statement_timeout = '10s'");
+		jdbc.execute("SELECT set_config('lock_timeout', '5s', true), set_config('statement_timeout', '10s', true)");
 		Order order = orders.findByIdForUpdate(orderId).orElseThrow(this::notFound);
 		UUID userId = UUID.fromString(jwt.getSubject());
 		Role role = Role.valueOf(jwt.getClaimAsString("role"));
