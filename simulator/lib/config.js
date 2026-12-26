@@ -34,7 +34,10 @@ export const defaults = {
 	webhookSecret: process.env.PAYMENT_WEBHOOK_SECRET ?? "",
 	report: null,
 	allowRemote: false,
-	quiet: false
+	quiet: false,
+	startupState: "unspecified",
+	appVersion: process.env.ACCIORA_APP_VERSION ?? "NOT_PROVIDED",
+	benchmarkRunId: null
 };
 
 const numeric = new Set(["riders", "restaurants", "customers", "orders", "riderCapacity", "arrivalRate",
@@ -104,6 +107,9 @@ function validate(config) {
 	}
 	if (config.offlineRiderRatio < 0 || config.offlineRiderRatio > 1) {
 		throw new Error("--offline-rider-ratio must be between 0 and 1");
+	}
+	if (!["cold", "warm", "unspecified"].includes(config.startupState)) {
+		throw new Error("--startup-state must be cold, warm, or unspecified");
 	}
 	const url = new URL(config.baseUrl);
 	const local = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);

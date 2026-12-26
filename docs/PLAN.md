@@ -217,6 +217,14 @@ Priority: P0
 Dependencies: None
 Status: VERIFIED
 
+Correction and stabilization review (2026-12-26): The preceding “final workload evidence” is simulator evidence, not final acceptance. The 200-order passes followed prior runs on a retained database; the three 300-order passes were not consecutive and the post-restart run competed with outstanding earlier-run jobs, so clean initial conditions are not established. The simulator's PASS means its own delivery, integrity, HTTP and heartbeat gates passed; it does not prove a 120-second end-to-end delivery deadline. REQUIREMENTS §22.2 describes approximately two minutes of execution and derives 2.5 orders/second; TESTING §17.3 explicitly specifies a 120-second **submission window** and says waiting orders are not automatically correctness failures. The available documents do not explicitly establish that all deliveries must complete within 120 seconds, but the original evaluator's exact timing interpretation remains unverified.
+
+PR #1 at `7f5f4dde95b4ddc0cf9ab2e09116b960eb77eb23` has passing backend and frontend CI jobs, but its separate image-publishing check failed (GHCR `permission_denied: The requested installation does not exist`), so the PR is UNSTABLE, not fully green or merge-ready. The current GitHub credential lacks `read:packages`; package ownership and access cannot yet be verified. The nearest-first dispatch correction now counts active assignments and unexpired pending offers against rider capacity, and revalidates the chosen rider under a database lock. A detached pre-fix worktree produced the expected RED in `DispatchAssignmentIT#shouldKeepUsingNearestRiderWhilePendingOffersLeaveCapacity`; corrected code passed the focused tests. Local `./mvnw verify` passes (269 unit, 290 integration, 2 skipped; coverage gates met); simulator `npm test` passes (23 tests). This code is not deployed. The user-visible Vercel bundle still targets Render, not the isolated Altare candidate. An attempted Vercel environment edit was rejected by validation and no redeploy was observed; do not make production cutover without owner approval.
+
+Altare's documented sandbox runtime lacks systemd and does not automatically restart applications on sandbox restart. Current isolated candidate health is UP and evaluation is disabled, but authorized evaluator access on the public candidate is not established; the evaluator hook is unauthenticated whenever enabled and must remain isolated or protected without changing its required contract. Current `memory.events` reports zero OOM counters since the latest sandbox start; it cannot establish the cause of previous stops. The node-wide load average is not proof of host failure. No controlled three-restart recovery measurements or supported automatic recovery have yet been completed. No production cutover, node migration or data reset is authorized by this review.
+
+Additional read-only Altare inspection: Settings → General reports pause when idle as “Team default (off)”. The activity timeline shows system power API events and manually initiated starts but does not disclose the signals or explain the stops. The present cgroup limits are 1.25 CPU and 2 GiB, and its current `memory.events` values for `oom` and `oom_kill` are zero; prior cgroup counters are unavailable after restart. Settings → Move app shows `us-dal03` as an available same-region destination, while `us-dal01` is Plus-only; a transfer may have a fee and requires downtime, so neither cost nor destination health is established and no migration was performed. Platform documentation describes a sandbox as persistent but explicitly says processes must be started again after a restart; workstation startup scripts must not be assumed to apply to sandboxes. A supported external watchdog or platform startup path and three measured recovery cycles remain outstanding.
+
 Scope:
 
 - Verify Java and JAVA_HOME.
@@ -1714,7 +1722,7 @@ Infrastructure optimization audit (2026-12-23):
 
 Priority: P0
 Dependencies: ACC-044
-Status: BLOCKED (strict 200-order acceptance and Altare Gemini remain unverified)
+Status: BLOCKED (corrected candidate undeployed; clean 25-run campaign, evaluator access, image publishing, and recovery verification remain unresolved)
 
 Follow-up in progress (2026-12-25): simulator diagnostics now record sanitized
 offer-conflict code, request ID, offer ID and client queue/request timestamps;
@@ -1966,7 +1974,7 @@ Update it together with the current execution pointer.
 | ACC-042 | Frontend acceptance | P0 | DONE |
 | ACC-043 | Deployment preparation | P0 | VERIFIED (B-004 hosting behavior unverified) |
 | ACC-044 | Live deployment | P0 | DONE (Redis free-tier durability tracked as B-004) |
-| ACC-045 | Final evaluation | P0 | VERIFIED (Groq live tool calling verified locally and deployed; three consecutive clean 200-order passes and three clean 300-order passes on the final build; cold-start and Altare host-instability risks recorded) |
+| ACC-045 | Final evaluation | P0 | BLOCKED (dispatch eligibility review, controlled recovery, clean workload acceptance, and image publishing remain unresolved) |
 | ACC-046 | Order batching | P1 | TODO |
 | ACC-047 | Surge-aware dispatch | P1 | TODO |
 | ACC-048 | Rate limiting | P1 | TODO |

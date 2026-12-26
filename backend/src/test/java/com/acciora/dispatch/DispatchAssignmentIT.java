@@ -115,7 +115,7 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 	}
 
 	@Test
-	void shouldNotStackAnotherPendingOfferOnRiderWhoAlreadyHasOne() {
+	void shouldKeepUsingNearestRiderWhilePendingOffersLeaveCapacity() {
 		Rider near = rider(true, 2);
 		Rider far = rider(true, 2);
 		locations.update(far.getId(), LAT + 0.02, LNG, null, Duration.ofSeconds(60));
@@ -140,8 +140,8 @@ class DispatchAssignmentIT extends IntegrationTestSupport {
 		var secondOffer = offers.findAll().stream()
 				.filter(offer -> offer.getOrder().getId().equals(secondOrder.getId()))
 				.findFirst().orElseThrow();
-		assertEquals(far.getId(), secondOffer.getRider().getId(),
-				"a rider with a pending offer must not receive another offer while other riders are eligible");
+		assertEquals(near.getId(), secondOffer.getRider().getId(),
+				"an existing pending offer must not exclude the nearest rider while capacity remains");
 	}
 
 	@Test

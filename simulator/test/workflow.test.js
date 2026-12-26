@@ -242,7 +242,7 @@ test("order acceptance is not starved when background offer polling limiter is s
 			offlineRiderRatio: 0
 		},
 		actors: { riders: [{ id: "rider-1", token: "t", capacity: 2 }], restaurants: [], customers: [] },
-		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; } }
+		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; }, requestStats() { return {}; } }
 	});
 	// Saturate pollLimiter intentionally
 	const hog = sim.pollLimiter(() => pollBlocked);
@@ -286,7 +286,7 @@ test("shutdown clears staggered heartbeat timers cleanly without further request
 			restaurants: [],
 			customers: []
 		},
-		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; } }
+		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; }, requestStats() { return {}; } }
 	});
 	sim.startStaggeredHeartbeats();
 	assert.ok(sim.riderTimers.size > 0);
@@ -321,7 +321,7 @@ test("heartbeat cadence and scheduling metrics are recorded accurately", async (
 			offlineRiderRatio: 0
 		},
 		actors: { riders: [{ id: "r1", token: "t", capacity: 2 }], restaurants: [], customers: [] },
-		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; } }
+		metrics: { record() {}, failuresSummary() { return []; }, summary() { return {}; }, requestStats() { return {}; } }
 	});
 	await sim.heartbeatOnce(Date.now());
 	await new Promise(resolve => setTimeout(resolve, 30));
@@ -342,7 +342,7 @@ test("heartbeat timeline records scheduled, started, completed, and response tim
 		async post() { return { status: 204, body: {} }; }
 	};
 	const sim = simulation(api);
-	sim.metrics = { failuresSummary() { return []; }, summary() { return {}; } };
+	sim.metrics = { failuresSummary() { return []; }, summary() { return {}; }, requestStats() { return {}; } };
 	const dueAtMs = Date.now() - 100;
 
 	await sim.heartbeatOnce(dueAtMs);

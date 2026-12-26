@@ -18,15 +18,16 @@ public interface RiderOfferRepository extends JpaRepository<RiderOffer, UUID> {
 
 	boolean existsByOrderIdAndStatus(UUID orderId, OfferStatus status);
 
-	boolean existsByRiderIdAndStatusAndExpiresAtAfter(UUID riderId, OfferStatus status, Instant expiresAt);
+	long countByRiderIdAndStatusAndExpiresAtAfter(UUID riderId, OfferStatus status, Instant expiresAt);
 
 	@Query("""
-			select distinct o.rider.id from RiderOffer o
+			select o.rider.id, count(o) from RiderOffer o
 			where o.rider.id in :riderIds
 			  and o.status = com.acciora.dispatch.domain.OfferStatus.PENDING
 			  and o.expiresAt > :now
+			group by o.rider.id
 			""")
-	List<UUID> findRiderIdsWithPendingOffer(@Param("riderIds") Collection<UUID> riderIds,
+	List<Object[]> countPendingOffersByRiderIds(@Param("riderIds") Collection<UUID> riderIds,
 			@Param("now") Instant now);
 
 	interface OwnedActionableOfferRow {

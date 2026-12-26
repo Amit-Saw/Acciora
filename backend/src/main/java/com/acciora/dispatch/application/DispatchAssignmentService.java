@@ -21,9 +21,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class DispatchAssignmentService {
@@ -79,47 +82,57 @@ public class DispatchAssignmentService {
 		List<NearbyRider> candidates = eligibility.eligibleNearbyRiders(order.getPickupLatitude(),
 				order.getPickupLongitude(), properties.radiusKm(), properties.candidateLimit());
 		Set<UUID> attempted = Set.copyOf(store.attemptedRiderIds(dispatchJobId));
-		// Do not stack offers on a rider who already has a pending one: pending
-		// offers do not consume capacity, so the nearest rider would otherwise
-		// accumulate offers faster than they can be actioned and they expire.
-		Set<UUID> ridersWithPendingOffers = Set.copyOf(offers.findRiderIdsWithPendingOffer(
-				candidates.stream().map(NearbyRider::riderId).toList(), clock.instant()));
-		Optional<NearbyRider> candidate = candidates.stream()
-				.filter(c -> !attempted.contains(c.riderId()))
-				.filter(c -> !ridersWithPendingOffers.contains(c.riderId()))
-				.findFirst();
+		List<NearbyRider> unattemptedCandidates = candidates.stream()
+				.filter(candidate -> !attempted.contains(candidate.riderId())).toList();
+		if (unattemptedCandidates.isEmpty()) {
+			return false;
+		}
+		Instant now = clock.instant();
+		Map<UUID, Rider> riderSnapshots = riders.findAllById(
+				unattemptedCandidates.stream().map(NearbyRider::riderId).distinct().toList()).stream()
+				.collect(Collectors.toMap(Rider::getId, Function.identity()));
+		if (riderSnapshots.isEmpty()) {
+			return false;
+		}
+		Map<UUID, Long> pendingReservations = offers.countPendingOffersByRiderIds(
+				riderSnapshots.keySet(), now).stream()
+				.collect(Collectors.toMap(row -> (UUID) row[0], row -> ((Number) row[1]).longValue()));
+		Optional<NearbyRider> candidate = unattemptedCandidates.stream().filter(nearby -> {
+			Rider rider = riderSnapshots.get(nearby.riderId());
+			return rider != null && rider.isEnabled() && rider.isAvailable()
+					&& rider.getActiveAssignments() + pendingReservations.getOrDefault(nearby.riderId(), 0L)
+							< rider.getCapacity();
+		}).findFirst();
 		if (candidate.isEmpty()) {
 			return false;
 		}
-		NearbyRider selected = candidate.get();
-		return transactions.execute(status -> createOfferInTransaction(orderId, dispatchJobId, leaseToken, selected));
+		return transactions.execute(status -> createOfferInTransaction(orderId, dispatchJobId, leaseToken,
+				candidate.get()));
 	}
 
 	private boolean createOfferInTransaction(UUID orderId, UUID dispatchJobId, UUID leaseToken,
 			NearbyRider candidate) {
-		Order order = orders.findById(orderId)
+		Order order = orders.findByIdForUpdate(orderId)
 				.orElseThrow(() -> new ResourceNotFoundException("ORDER_NOT_FOUND",
 						"The requested order does not exist."));
 		if (!isDispatchable(order)) {
+			return false;
+		}
+		if (offers.existsByOrderIdAndStatus(orderId, OfferStatus.PENDING)) {
+			return true;
+		}
+		Instant now = clock.instant();
+		Rider rider = riders.findByIdForUpdate(candidate.riderId())
+				.orElseThrow(() -> new IllegalStateException("Eligible rider is missing."));
+		long reserved = rider.getActiveAssignments()
+				+ offers.countByRiderIdAndStatusAndExpiresAtAfter(candidate.riderId(), OfferStatus.PENDING, now);
+		if (!rider.isEnabled() || !rider.isAvailable() || reserved >= rider.getCapacity()) {
 			return false;
 		}
 		DispatchJob job = jobs.findByIdForUpdate(dispatchJobId)
 				.orElseThrow(() -> new IllegalStateException("Dispatch job is missing."));
 		if (!job.getOrder().getId().equals(orderId)) {
 			throw new IllegalStateException("Dispatch job does not belong to the requested order.");
-		}
-		if (offers.existsByOrderIdAndStatus(orderId, OfferStatus.PENDING)) {
-			return true;
-		}
-		Rider rider = riders.findById(candidate.riderId())
-				.orElseThrow(() -> new IllegalStateException("Eligible rider is missing."));
-		// Revalidate durable eligibility after the Redis read.
-		if (!rider.isEnabled() || !rider.isAvailable() || rider.getActiveAssignments() >= rider.getCapacity()) {
-			return false;
-		}
-		Instant now = clock.instant();
-		if (offers.existsByRiderIdAndStatusAndExpiresAtAfter(candidate.riderId(), OfferStatus.PENDING, now)) {
-			return false; // rider gained a pending offer concurrently; job retries later
 		}
 		int attemptNumber = store.nextAttemptNumber(dispatchJobId);
 		offers.saveAndFlush(new RiderOffer(job, rider, attemptNumber, candidate.distanceMeters(), now,

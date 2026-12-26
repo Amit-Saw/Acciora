@@ -12,6 +12,14 @@ native Redis 7 and the Java 25 runtime. Its public HTTPS endpoint is
 28683. Redis data is stored under `/opt/acciora/redis-data`; the backend,
 environment file, and supervisor are under `/opt/acciora/`.
 
+**Stabilization review:** The workload results below are simulator passes, not
+final submission acceptance. The runs did not all start from independently
+verified clean conditions, and the 300-order passes were not consecutive.
+PR #1 also has a failed image-publishing check. The corrected nearest-first
+reservation implementation is locally verified but is not deployed to this
+candidate. See `docs/PLAN.md` and `docs/BENCHMARK.md` for the remaining
+deployment, recovery, and benchmark blockers.
+
 This candidate is **not approved for production cutover**. Its account pool was
 raised at no cost from 120% to 125% CPU (1.25 cores); the candidate is currently
 at that 125% allocation. On the isolated clean Neon branch

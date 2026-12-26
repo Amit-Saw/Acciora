@@ -12,14 +12,14 @@ import { ApiError } from "./api.js";
  */
 export class Simulation {
 
-	constructor({ api, config, actors, metrics }) {
+	constructor({ api, config, actors, metrics, startedAt = new Date() }) {
 		this.api = api;
 		this.config = config;
 		this.actors = actors;
 		this.metrics = metrics;
 		this.random = seededRandom(config.seed);
-		this.runId = crypto.randomUUID();
-		this.startedAt = new Date();
+		this.runId = config.benchmarkRunId ?? crypto.randomUUID();
+		this.startedAt = startedAt;
 		this.orders = new Map();
 		this.riders = new Map(actors.riders.map((rider, index) => [rider.id, {
 			...rider,
@@ -609,6 +609,9 @@ export class Simulation {
 		const finishedAt = new Date();
 		return {
 			scenario: this.config.scenario,
+			run_id: this.runId,
+			startup_state: this.config.startupState,
+			application_version: this.config.appVersion,
 			base_url: this.config.baseUrl,
 			started_at: this.startedAt.toISOString(),
 			finished_at: finishedAt.toISOString(),
@@ -650,6 +653,7 @@ export class Simulation {
 			unexpected_errors: this.unexpectedErrors,
 			failures: this.metrics.failuresSummary(),
 			latency_ms: this.metrics.summary(),
+			external_http: this.metrics.requestStats((finishedAt - this.startedAt) / 1000),
 			integrity,
 			scheduling: {
 				scheduled_requests: this.scheduling.scheduledRequests,
