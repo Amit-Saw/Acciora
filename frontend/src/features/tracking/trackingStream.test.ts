@@ -3,6 +3,8 @@ import { startTrackingStream } from "./trackingStream";
 import type { ConnectionState } from "./trackingStream";
 import type { SseEvent } from "./sseParser";
 
+vi.mock("../../shared/config/env", () => ({ API_BASE_URL: "https://api.example.test" }));
+
 const encoder = new TextEncoder();
 
 interface Controlled {
@@ -50,7 +52,7 @@ describe("tracking stream", () => {
 		source.send(snapshot());
 		await vi.waitFor(() => expect(events).toHaveLength(1));
 		const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-		expect(String(url)).toBe("/api/orders/order-1/track");
+		expect(String(url)).toBe("https://api.example.test/api/orders/order-1/track");
 		const headers = new Headers(init.headers);
 		expect(headers.get("Authorization")).toBe("Bearer token");
 		expect(headers.get("Accept")).toBe("text/event-stream");

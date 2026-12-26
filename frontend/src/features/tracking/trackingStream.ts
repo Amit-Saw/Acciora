@@ -1,5 +1,6 @@
 import { SseParser } from "./sseParser";
 import type { SseEvent } from "./sseParser";
+import { API_BASE_URL } from "../../shared/config/env";
 
 export type ConnectionState = "connecting" | "open" | "reconnecting" | "closed" | "error";
 
@@ -56,7 +57,7 @@ export function startTrackingStream(options: TrackingStreamOptions): { close: ()
 		controller = new AbortController();
 		options.onConnection(attempt === 0 ? "connecting" : "reconnecting");
 		try {
-			const response = await fetchImpl(`/api/orders/${encodeURIComponent(options.orderId)}/track`, {
+			const response = await fetchImpl(`${API_BASE_URL}/api/orders/${encodeURIComponent(options.orderId)}/track`, {
 				headers: { Authorization: `Bearer ${options.token}`, Accept: "text/event-stream" },
 				signal: controller.signal
 			});
