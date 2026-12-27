@@ -5,6 +5,7 @@
  */
 export async function provisionActors(api, config) {
 	const { body } = await api.post("generateActors", "/api/eval/actors", {
+		timeoutMs: config.actorRequestTimeoutMs,
 		body: {
 			riders: config.riders,
 			restaurants: config.restaurants,

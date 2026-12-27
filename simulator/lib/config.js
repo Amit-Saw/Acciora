@@ -17,6 +17,7 @@ export const defaults = {
 	arrivalRate: null,
 	timeoutSeconds: null,
 	requestTimeoutMs: 20000,
+	actorRequestTimeoutMs: null,
 	locationIntervalMs: 5000,
 	pollIntervalMs: 1000,
 	readyPollIntervalMs: 300,
@@ -41,7 +42,7 @@ export const defaults = {
 };
 
 const numeric = new Set(["riders", "restaurants", "customers", "orders", "riderCapacity", "arrivalRate",
-	"timeoutSeconds", "requestTimeoutMs", "locationIntervalMs", "pollIntervalMs", "readyPollIntervalMs",
+	"timeoutSeconds", "requestTimeoutMs", "actorRequestTimeoutMs", "locationIntervalMs", "pollIntervalMs", "readyPollIntervalMs",
 	"prepDelayMs", "submitConcurrency", "heartbeatConcurrency", "pollConcurrency", "readyConcurrency",
 	"seed", "ignoreOfferRatio", "offlineRiderRatio", "nearLat", "nearLng"]);
 const boolean = new Set(["completeDeliveries", "allowRemote", "quiet", "staggerHeartbeats", "strictDeadlines"]);
@@ -74,6 +75,7 @@ export function loadConfig(argv) {
 		throw new Error(`Unknown scenario "${scenario}". Available: ${Object.keys(scenarios).join(", ")}`);
 	}
 	const config = { ...defaults, ...scenarios[scenario], ...overrides, scenario };
+	config.actorRequestTimeoutMs ??= config.requestTimeoutMs;
 	validate(config);
 	return config;
 }
@@ -101,6 +103,9 @@ function validate(config) {
 	}
 	if (!(config.requestTimeoutMs > 0)) {
 		throw new Error("--request-timeout-ms must be positive");
+	}
+	if (!(config.actorRequestTimeoutMs > 0)) {
+		throw new Error("--actor-request-timeout-ms must be positive");
 	}
 	if (config.ignoreOfferRatio < 0 || config.ignoreOfferRatio > 1) {
 		throw new Error("--ignore-offer-ratio must be between 0 and 1");

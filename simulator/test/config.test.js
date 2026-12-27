@@ -28,6 +28,17 @@ test("request timeout is configurable for slow hosting", () => {
 		.requestTimeoutMs, 90000);
 });
 
+test("actor provisioning timeout is independently configurable and defaults to the request timeout", () => {
+	assert.equal(loadConfig(["--scenario", "smoke", ...secret]).actorRequestTimeoutMs, 20000);
+	assert.equal(loadConfig(["--scenario", "smoke", "--request-timeout-ms", "90000", ...secret])
+		.actorRequestTimeoutMs, 90000);
+	const config = loadConfig(["--scenario", "smoke", "--actor-request-timeout-ms", "60000", ...secret]);
+	assert.equal(config.actorRequestTimeoutMs, 60000);
+	assert.equal(config.requestTimeoutMs, 20000);
+	assert.throws(() => loadConfig(["--scenario", "smoke", "--actor-request-timeout-ms", "0", ...secret]),
+		/positive/);
+});
+
 test("invalid configuration is rejected before any request", () => {
 	assert.throws(() => loadConfig(["--scenario", "smoke", "--request-timeout-ms", "0", ...secret]),
 		/positive/);
