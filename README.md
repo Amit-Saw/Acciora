@@ -1821,19 +1821,21 @@ AI provider latency is measured separately.
 | Backend line coverage | 95.05% (JaCoCo gate passed) |
 | Backend branch coverage | 87.26% (JaCoCo gate passed) |
 | Frontend coverage | 91.76% statements, 85.23% branches, 92.06% lines |
-| 200-order simulator | Passed locally: 200/200 delivered in 39.5s, zero integrity violations |
-| 300-order workload | Passed locally: 300/300 delivered, 119.6s submission window, zero integrity violations |
-| Deployed 200-order workload | Failed on free Render in six recorded runs: best 93/200 (1929s), 5/200 after stream backpressure (2102s); 19.9s submission window in the best run; zero reported integrity violations |
-| Deployed 300-order workload | Not executed: the free instance could not complete the smaller mandatory workload |
+| Historical local 200-order simulator | 200/200 delivered in 39.5s with zero reported integrity violations; not a current deployed-release result |
+| Historical local 300-order workload | 300/300 delivered, 119.6s submission window, zero reported integrity violations; not a current deployed-release result |
+| Historical Render 200-order workload | Six attempts on earlier releases failed; best was 93/200 delivered in 1929s |
+| Current-release Render 200-order workload | Not verified; earlier-release results do not establish current acceptance |
+| Current-release Render 300-order workload | Not verified; the preceding Render attempt timed out provisioning actors before submitting any orders |
+| Isolated Altare 200-order workload | Separate candidate run failed: 154/200 delivered, 105 missed heartbeat deadlines and 9,961 HTTP 502 responses; sandbox stop cause unconfirmed |
 | Double assignments | 0 in simulator runs; also prevented by a database unique index |
 | Capacity violations | 0 in simulator runs; also verified by concurrency tests |
 | Deployment smoke tests | Passed on Render: one-order payment-to-delivery (12.8s) and SSE snapshot/live update |
 | Deployed browser acceptance | Customer role at a Pixel 5 viewport passed with Playwright: registration, login, discovery, role guard, both themes, no horizontal overflow |
 | Live AI tool calling | Passed: Gemini executed `getOrderDetails` against a deployed order |
 
-Simulator workloads were executed against local infrastructure with real PostgreSQL and
-Redis. Deployed 200/300-order runs were not executed: the free Render backend may spin
-down, and its free Redis has no persistence and evicts under memory pressure.
+Local results used PostgreSQL and Redis and do not establish deployed acceptance.
+The historical deployed attempts above are not current-release passes. Render's free
+backend may spin down, and its free Redis has no persistence and may evict data.
 
 Do not convert targets into claimed results.
 

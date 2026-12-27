@@ -112,6 +112,7 @@ Do not repeatedly reread completed task descriptions.
 | Active task | ACC-045 |
 | Next task | ACC-045 |
 | Current milestone | Deployment and Submission |
+| Submission follow-up | Integrate the tested tracking API-base fix and clarify historical workload results; deployed functional and workload verification remains pending. |
 | Last verified task | ACC-044 (live deployment) |
 | Last confirmed commit | 460e1e9 (backend and frontend CI passed) |
 | Active blocker | Strict 200-order zero-failure repetitions unconfirmed; cold heartbeat misses, unverified Altare LLM credential, and shared-Postgres/separate-Redis worker handoff remain unresolved |
