@@ -3,6 +3,8 @@
 Evidence in this directory is limited to sanitized, bounded observations. It is
 not part of the 25-run campaign and must not be pooled with simulator reports.
 
+- [Historical incident evidence](historical-incident-evidence.md) preserves the
+  dated investigation and its limitations; it does not describe current state.
 - `acciora-altare-smoke-bd833b0.json` records a four-order deployment smoke.
 - `acciora-altare-mandatory-bd833b0-run1.json` retains the separate failed
   200-order Altare workload report; it is not a clean campaign acceptance run.

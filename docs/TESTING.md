@@ -1345,8 +1345,8 @@ Configure Maven Surefire and Failsafe consistently with test naming.
 
 ```bash
 cd frontend
-npm run test:run
-npm run test:coverage
+npm test
+npm test -- --coverage
 npm run typecheck
 npm run lint
 npm run build
@@ -1358,22 +1358,11 @@ Browser tests:
 npm run test:e2e
 ```
 
-Define these scripts during frontend initialization.
+`npm test` runs Vitest. The coverage command matches CI.
 
 ### 20.3 Simulator
 
-Example commands after implementation:
-
-```bash
-k6 run simulator/scenarios/smoke.js
-k6 run simulator/scenarios/baseline.js
-k6 run simulator/scenarios/evaluation.js
-k6 run simulator/scenarios/contention.js
-```
-
-The actual configuration and required environment variables must be documented in README.md.
-
-Do not claim these scripts exist before they are implemented.
+From `simulator/`, run `npm test` for simulator unit tests. The `smoke`, `mandatory`, `evaluation`, and `contention` npm scripts execute real HTTP workloads and require a properly configured, explicitly approved target. See the [README](../README.md#testing-and-evaluation) and `simulator/lib/config.js` for safety and options. Do not execute a workload against a remote target without explicit authorization and a data-preservation plan.
 
 ---
 

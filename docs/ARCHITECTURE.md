@@ -15,7 +15,7 @@ Related documents:
 | ENGINEERING.md | Technology versions and engineering standards |
 | TESTING.md | Verification procedures and test scenarios |
 | FRONTEND.md | Frontend architecture and user experience |
-| PLAN.md | Implementation sequence and progress |
+| PLAN.md | Current status and future work |
 
 Business decisions marked as proposed in REQUIREMENTS.md remain subject to owner approval.
 
@@ -1849,19 +1849,20 @@ flowchart TD
     GH --> F
 ```
 
-Proposed initial deployment:
+Deployment observed on 2026-12-27:
 
 | Component | Hosting |
 |---|---|
 | Frontend | Vercel |
-| Backend and workers | Render |
+| Primary backend and workers | Altare native sandbox |
+| Standby backend | Render, manual rollback |
 | PostgreSQL | Neon |
-| Redis | Compatible managed Redis provider |
+| Redis | Co-located with the Altare backend |
 | AI | Approved model provider |
 
-The selected Redis provider must support GEO, Streams, Pub/Sub, Lua, and the required connection limits.
+See the [Altare guide](../deployment/altare/README.md) for deployment boundaries, the standby verification status, and operational safety.
 
-Provider compatibility must be verified before deployment.
+Redis must support GEO, Streams, Pub/Sub, Lua, and the required connection limits.
 
 Backend hosting must support persistent background processing and long-lived SSE connections.
 

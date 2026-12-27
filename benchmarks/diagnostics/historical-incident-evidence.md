@@ -12,7 +12,7 @@ during/after the run; after a manual sandbox start and bounded launcher
 invocation, readiness returned HTTP 200 with one Java and one Redis process.
 The provider-side stop cause remains unknown. This later observation does not
 identify a root cause or establish sustained stability. Details are in
-[BENCHMARK.md](BENCHMARK.md) and [PLAN.md](PLAN.md).
+[BENCHMARK.md](../../docs/BENCHMARK.md) and [PLAN.md](../../docs/PLAN.md).
 
 No later 200/300 workload followed the Dec 27 failure. A separate 200-order
 failure from Dec 26 is documented below. This analysis does not authorize a

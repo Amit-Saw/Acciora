@@ -1,13 +1,10 @@
-# InstaBox candidate deployment
+# InstaBox candidate deployment (historical)
 
-Isolated Acciora backend+Redis on an InstaBox **Free** machine, validated before
-any production change. The existing Render/Vercel/Neon deployment stays untouched
-throughout; nothing here authorizes a cutover.
+This is a historical, unprovisioned isolated deployment candidate, not the active deployment or an approved cutover plan. Current deployment and rollback boundaries are in the [Altare guide](../altare/README.md). Provider availability, pricing, and account requirements may have changed.
 
-## Current blocker (verified 2026-12-24)
+## Historical blocker (2026-12-24)
 
-The account (`sawar@rknec.edu`, Free plan, 0 of 1 machines) is signed in in the
-dashboard, but creating the first sandbox is gated by InstaBox's free-plan card
+The Free-plan account had no machines, and creating the first sandbox was gated by InstaBox's free-plan card
 check for accounts created after 2026-12-23:
 
 > "Add a card before you create a sandbox on the free plan … (no charge; your
@@ -77,8 +74,9 @@ step 2 below. Everything after machine creation is prepared and scripted here.
 5. Smoke-verify over the public URL: `/actuator/health`, `/docs`, login,
    CORS from the isolated frontend origin, one SSE tracking stream, and the
    ADMIN diagnostics endpoint (dependency RTTs, cgroup, timers). Redis must
-   answer only inside the Compose network (`docker compose exec redis redis-cli
-   -a "$REDIS_PASSWORD" ping`); no Redis port is published.
+   answer only inside the Compose network. For an authorized check, use
+   `docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'`;
+   no Redis port is published.
 
 6. Isolated frontend: create a Vercel **preview** deployment with
    `VITE_API_BASE_URL=<public backend URL>` and matching
@@ -123,7 +121,7 @@ step 2 below. Everything after machine creation is prepared and scripted here.
    - URL stability across pause/resume: the published URL is unchanged; after
      a stop/start the backend container restarts via `unless-stopped`.
 
-## Cutover and rollback (owner approval required)
+## Historical cutover and rollback proposal (not current instructions)
 
 - Cutover only after steps 5–8 pass in full: point the production frontend's
   API base at the InstaBox URL (or keep Render if lifecycle limits make the

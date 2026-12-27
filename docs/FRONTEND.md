@@ -15,7 +15,7 @@ Related documents:
 | API_CONTRACT.md | API requests and responses |
 | ENGINEERING.md | Technology and coding standards |
 | TESTING.md | Testing requirements |
-| PLAN.md | Implementation priorities |
+| PLAN.md | Current status and future work |
 
 Do not redefine backend business rules in the frontend.
 
@@ -1098,8 +1098,8 @@ Order creation retries must preserve the original idempotency key.
 Use:
 
     VITE_API_BASE_URL
-    VITE_APP_NAME
-    VITE_LOCATION_INTERVAL_MS
+
+The development proxy can be pointed at a different local backend using `VITE_DEV_API_TARGET`; see `frontend/vite.config.ts`. Vite exposes `VITE_API_BASE_URL` in the built client, so it must not contain credentials.
 
 Never expose:
 
@@ -1206,27 +1206,9 @@ Do not rely exclusively on mocked API responses.
 
 ---
 
-## 22. Implementation Sequence
+## 22. Project status
 
-Implement frontend functionality only when corresponding backend contracts are stable.
-
-Recommended order:
-
-1. Project initialization.
-2. Shared theme and layout.
-3. HTTP client.
-4. Authentication.
-5. Protected routing.
-6. Customer order workflows.
-7. Restaurant workflows.
-8. Rider workflows.
-9. Real-time tracking.
-10. AI support.
-11. Administrative dashboard.
-12. Responsive refinement.
-13. End-to-end verification.
-
-Do not spend significant time on visual refinement before functional integration.
+See [PLAN.md](PLAN.md) for implemented workflows and dated verification, rather than treating this design specification as a deployment status report.
 
 ---
 
