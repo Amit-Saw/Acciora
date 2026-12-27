@@ -1,0 +1,20 @@
+{
+  "run_id": "acc045-50-run-1-20261226",
+  "state": "FAILED",
+  "exit_code": 1,
+  "finished_at": "2026-12-26T15:37:26.1453721Z",
+  "passed": false,
+  "failure_reason": "30 missed strict heartbeat deadlines; all 50 orders delivered and integrity counters were zero",
+  "report": "../benchmarks/results/acc045-50-run-1-20261226.json",
+  "startup_state": "cold",
+  "application_version": "3ab5f47",
+  "delivered": 50,
+  "submitted": 50,
+  "missed_heartbeat_deadlines": 30,
+  "integrity": {
+    "double_assignments": 0,
+    "capacity_violations": 0,
+    "counter_inconsistencies": 0,
+    "terminal_assignment_violations": 0
+  }
+}

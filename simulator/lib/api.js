@@ -30,7 +30,7 @@ export class ApiClient {
 		return this.request(operation, "POST", path, options);
 	}
 
-	async request(operation, method, path, { token, body, rawBody, headers = {} } = {}) {
+	async request(operation, method, path, { token, body, rawBody, headers = {}, timeoutMs = this.timeoutMs } = {}) {
 		const started = performance.now();
 		let outcome = "network";
 		try {
@@ -42,7 +42,7 @@ export class ApiClient {
 					...headers
 				},
 				body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
-				signal: AbortSignal.timeout(this.timeoutMs)
+				signal: AbortSignal.timeout(timeoutMs)
 			});
 			outcome = response.status;
 			const text = await response.text();

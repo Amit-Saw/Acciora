@@ -1,0 +1,16 @@
+{
+    "run_id":  "acc045-50-run-2-20261226",
+    "state":  "FAILED",
+    "exit_code":  2,
+    "finished_at":  "2026-12-26T15:52:05.0272330Z",
+    "passed":  false,
+    "failure_reason":  "the local SSH port forward was down; simulator fetch failed before a run report was written",
+    "report":  "../benchmarks/results/acc045-50-run-2-20261226.json",
+    "startup_state":  "warm",
+    "application_version":  "3ab5f47",
+    "submitted":  null,
+    "delivered":  null,
+    "missed_heartbeat_deadlines":  null,
+    "http_failures":  null,
+    "integrity":  null
+}

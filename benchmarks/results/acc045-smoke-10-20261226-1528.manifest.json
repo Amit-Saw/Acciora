@@ -1,0 +1,20 @@
+{
+  "run_id": "acc045-smoke-10-20261226-1528",
+  "state": "COMPLETED",
+  "exit_code": 0,
+  "started_at": "2026-12-26T15:29:27.778Z",
+  "finished_at": "2026-12-26T15:30:03.480Z",
+  "application_version": "3ab5f47",
+  "startup_state": "cold",
+  "report": "benchmarks/results/acc045-smoke-10-20261226-1528.json",
+  "passed": true,
+  "delivered": 10,
+  "expected": 10,
+  "integrity": {
+    "double_assignments": 0,
+    "capacity_violations": 0,
+    "counter_inconsistencies": 0,
+    "terminal_assignment_violations": 0
+  },
+  "external_http_requests": 132
+}

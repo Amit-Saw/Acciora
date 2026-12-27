@@ -1,0 +1,17 @@
+GitHub Actions run: https://github.com/Amit-Saw/Acciora/actions/runs/51965661981
+Run ID: 51965661981
+Commit: 3ab5f47a062599b949eb4ad57ed89626ca131e81
+Branch: perf/remediation-and-feasibility
+Conclusion: failure
+
+Observed job evidence:
+- Docker build completed and image tags were generated.
+- Buildx authenticated to ghcr.io and began pushing image layers.
+- Push failed for ghcr.io/amitsaw/acciora-backend:<commit-sha> with:
+  denied: permission_denied: The requested installation does not exist.
+- Workflow declares contents: read and packages: write and passes secrets.GITHUB_TOKEN to docker/login-action.
+
+Classification:
+- This is a registry authorization/installation failure during push, not a Docker build failure.
+- The log does not expose package-level access settings, repository linkage, or the precise missing installation object. Those remain unverified.
+- No token value or secret is retained here.

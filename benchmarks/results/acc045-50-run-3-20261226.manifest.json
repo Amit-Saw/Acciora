@@ -1,0 +1,21 @@
+{
+    "run_id":  "acc045-50-run-3-20261226",
+    "state":  "FAILED",
+    "exit_code":  1,
+    "finished_at":  "2026-12-26T15:56:40.2415153Z",
+    "passed":  false,
+    "failure_reason":  "missed_heartbeat_deadlines=23; http_failures=0; unfinished=0",
+    "report":  "../benchmarks/results/acc045-50-run-3-20261226.json",
+    "startup_state":  "warm",
+    "application_version":  "3ab5f47",
+    "submitted":  50,
+    "delivered":  50,
+    "missed_heartbeat_deadlines":  23,
+    "http_failures":  0,
+    "integrity":  {
+                      "double_assignments":  0,
+                      "capacity_violations":  0,
+                      "counter_inconsistencies":  0,
+                      "terminal_assignment_violations":  0
+                  }
+}

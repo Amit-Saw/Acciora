@@ -1,0 +1,95 @@
+{
+  "observed_at_utc": "2026-12-26T17:26:15Z",
+  "scope": "post-campaign read-only correlation; no workload sent",
+  "sources": [
+    "benchmarks/results/acc045-50-run-1-20261226.json",
+    "benchmarks/results/acc045-50-run-3-20261226.json",
+    "Altare /opt/acciora/app.log timestamped diagnostics"
+  ],
+  "method": "Nearest logged runtime snapshot to each missed_in_flight heartbeat batch; snapshots are coarse and not per-request traces.",
+  "runs": [
+    {
+      "run_id": "acc045-50-run-1-20261226",
+      "missed_heartbeat_deadlines": 30,
+      "overlapping_heartbeat_batches": 3,
+      "heartbeat_start_delay_ms": {
+        "p95": 2950,
+        "max": 4151
+      },
+      "miss_batches": [
+        {
+          "scheduled_at": "2026-12-26T15:35:14.231Z",
+          "missed_riders": 16,
+          "snapshot_at": "2026-12-26T15:35:14.191Z",
+          "hikari": {
+            "active": 7,
+            "idle": 8,
+            "pending": 0,
+            "max": 15
+          },
+          "database_round_trip_ms": 25.68,
+          "redis_round_trip_ms": 94.54,
+          "process_cpu_usage": 0.4823
+        },
+        {
+          "scheduled_at": "2026-12-26T15:35:54.231Z",
+          "missed_riders": 5,
+          "snapshot_at": "2026-12-26T15:35:55.509Z",
+          "hikari": {
+            "active": 12,
+            "idle": 3,
+            "pending": 0,
+            "max": 15
+          },
+          "database_round_trip_ms": 127.02,
+          "redis_round_trip_ms": 60.78,
+          "process_cpu_usage": 0.4558
+        },
+        {
+          "scheduled_at": "2026-12-26T15:36:54.231Z",
+          "missed_riders": 9,
+          "snapshot_at": "2026-12-26T15:36:54.906Z",
+          "hikari": {
+            "active": 15,
+            "idle": 0,
+            "pending": 4,
+            "max": 15
+          },
+          "database_round_trip_ms": 141.4,
+          "redis_round_trip_ms": 60.57,
+          "process_cpu_usage": 0.3459
+        }
+      ]
+    },
+    {
+      "run_id": "acc045-50-run-3-20261226",
+      "missed_heartbeat_deadlines": 23,
+      "overlapping_heartbeat_batches": 1,
+      "heartbeat_start_delay_ms": {
+        "p95": 2797,
+        "max": 4905
+      },
+      "miss_batches": [
+        {
+          "scheduled_at": "2026-12-26T15:54:31.414Z",
+          "missed_riders": 23,
+          "snapshot_at": "2026-12-26T15:54:31.833Z",
+          "hikari": {
+            "active": 0,
+            "idle": 15,
+            "pending": 0,
+            "max": 15
+          },
+          "database_round_trip_ms": 29.01,
+          "redis_round_trip_ms": 5.78,
+          "process_cpu_usage": 0.7513
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "The reports classify missed_in_flight when a rider's previous heartbeat remains in flight at the next synchronized tick; this is not a per-request server timeout.",
+    "The server log snapshots do not identify individual heartbeat request duration or network time.",
+    "The correlation supports intermittent pool pressure and simulator scheduling delay but does not establish their causal shares."
+  ]
+}

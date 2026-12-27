@@ -1,0 +1,22 @@
+{
+  "id": "acc045-runtime-reconnect-20261226",
+  "purpose": "Bounded runtime/process-lifecycle observation only; no simulator workload",
+  "observed_at_utc": "2026-12-26T16:11:44Z",
+  "target": "Existing Altare native sandbox; backend loopback port 28683",
+  "steps": [
+    "Started the existing sandbox from Altare console after confirming it was stopped.",
+    "Observed that the sandbox boot did not start the Acciora supervisor/JVM.",
+    "Started the existing /opt/acciora/run.sh supervisor once with nohup.",
+    "Waited for loopback readiness, disconnected SSH, and reconnected in a separate SSH invocation.",
+    "Recorded process counts, readiness, cgroup counters, and an unauthenticated Redis probe result."
+  ],
+  "workload_sent": false,
+  "database_or_redis_mutation": false,
+  "production_routing_changed": false,
+  "limitations": [
+    "The observation does not explain why Altare previously stopped the sandbox.",
+    "The current cgroup counters are point-in-time cumulative counters and are not a historical stop record.",
+    "The Redis probe was rejected with NOAUTH because no credential was supplied; Redis health is not inferred from this probe.",
+    "No provider-side termination reason or host event data was available."
+  ]
+}
