@@ -1,28 +1,41 @@
-# ACC-045 — Final Performance Benchmark
+# ACC-045 - Final Performance Benchmark
 
-**Status as of 2026-12-26: BLOCKED — no runs from the requested 25-run campaign are accepted.**
+**Current acceptance status (2026-12-27): BLOCKED - the final Altare-targeted 100-order run failed.**
 
-## Executive summary
+## Latest acceptance sequence - 2026-12-27
 
-This report records what is known without turning historical simulator passes into a new benchmark result. The corrected dispatch reservation logic is verified locally, including an actual overlapping PostgreSQL/Redis test. The final Altare workload matrix has not been run against that corrected version. No new capacity, success-rate, latency, throughput, or NFR claim is made.
+This later sequence supersedes earlier deployment-routing and candidate-status notes below; it does not erase their separate run evidence. Vercel Production was verified to target Altare, release `6be1d7247caf3ee13d086f615fa904913b232ec5`. Render was reported with `DISPATCH_ENABLED=false` as a manual standby; however, the backend source does not bind this variable and its scheduled outbox/dispatch workers are unconditional, so effective Render worker state and single-worker ownership are unverified. A fresh one-order Altare end-to-end flow reached DELIVERED/PAID, including idempotency replay, signed payment, timely offer acceptance, capacity release, SSE/ETA, and a genuine Groq tool call.
 
-The campaign is blocked because the public Altare candidate has evaluation actor creation disabled, the shared isolated branch already contains prior run data and backlog, and no supported non-destructive per-run isolation/cleanup mechanism has been verified. A clean run cannot be established merely by provisioning new actors: old actors and dispatch work can remain eligible. Resetting or deleting data is prohibited. The candidate also has a history of unexplained platform-level stops. Those conditions would make repeated runs statistically and operationally incomparable.
+The subsequent single 100-order Altare workload failed: 71/100 delivered, 12,515 HTTP 502 responses, 156 missed heartbeat deadlines, and zero reported assignment/capacity/counter integrity violations. The run lasted 829.5 seconds. Altare became unavailable during/after the run and was manually restored. Readiness later returned HTTP 200 with one Java and one Redis process; release `6be1d7247caf3ee13d086f615fa904913b232ec5`, database `acciora_submission`, and Redis namespace `acciora:altare-prod` were observed. The provider-side power-event cause remains unknown; this recovery observation does not establish sustained stability.
+
+The workload's 100 orders were created, paid, accepted, and marked ready; 72 were assigned/picked up, 71 delivered, 28 remained READY/PAID awaiting assignment, and one remained PICKED_UP/PAID. A separate read-only reconciliation included earlier records and found 89 DELIVERED/PAID, 1 PICKED_UP/PAID, 30 READY/PAID, and 100 earlier PLACED/PENDING orders, with no duplicate active assignments, capacity violations, rider-counter mismatches, or pending offers. Do not confuse these database-wide totals with the workload counts or reset unfinished state.
+
+A distinct 200-order workload had already failed on 2026-12-26 (154 delivered, 1 picked up, 45 ready, 9,961 HTTP 502s, and 105 heartbeat misses); details remain in the historical incident section of [ROOT_CAUSE_ANALYSIS.md](ROOT_CAUSE_ANALYSIS.md). No 200- or 300-order workload was run after the final Dec 27 100-order failure. Earlier 50-order ACC-045 candidate runs below concern a different isolated benchmark setup and are not pooled with these deployment results. No workload is accepted, and no capacity/NFR claim follows.
+
+## Historical isolated ACC-045 campaign details (2026-12-26)
+
+Historical isolated-candidate record: the corrected dispatch candidate was deployed to the existing Altare sandbox; all recorded workload runs used its loopback-only listener. A 10-order smoke delivered all orders with zero integrity violations. Two 50-order workload attempts each delivered all 50 orders with zero integrity violations and no HTTP failures, but missed 30 and 23 strict heartbeat deadlines respectively. A separate scheduled slot failed before actor provisioning because its SSH tunnel was down. No workload-size acceptance or NFR claim is made. The 25-run matrix remains incomplete.
+
+The campaign is blocked by strict heartbeat-deadline misses and repeated Altare sandbox stops. Multiple supervisor/JVM copies were found after the first workload run; after recovery and one additional workload run under a verified single supervisor/JVM, the sandbox stopped again. In a later bounded diagnostic on 2026-12-26, the sandbox was manually started and the existing supervisor was launched once; a separate SSH reconnect found one JVM and readiness HTTP 200. This verifies survival across SSH-session loss only, not sandbox restart recovery or host stability. No campaign workload was sent during this diagnostic, and no data was reset or deleted. See [`docs/ROOT_CAUSE_ANALYSIS.md`](ROOT_CAUSE_ANALYSIS.md).
 
 ## Infrastructure and application version
 
 | Component | Verified configuration | Benchmark status |
 |---|---|---|
 | Altare sandbox | Existing native Ubuntu sandbox; 1.25 CPU allocation and 2 GiB cgroup memory limit observed | Retained; no resize or migration |
-| PostgreSQL | Existing isolated Neon child branch used by the candidate | Connectivity and branch cleanliness not reverified for this campaign |
-| Redis | Existing co-located Redis and isolated namespace | No flush or reset performed |
-| Vercel | Existing public frontend still serves a bundle targeting Render | No routing change or production redeploy |
-| Candidate API | `https://acciora-api.go.altare.global` | Previously UP; health must be rechecked before any future run |
-| Candidate artifact | Previously recorded JAR SHA-256 `66221802dcd01fd8b235486f315f5ef7029236ddab60baceb9f3abf634ac921e` | **Pre-fix build; not this source version** |
-| Corrected local artifact | `backend/target/backend-0.0.1-SNAPSHOT.jar`, SHA-256 `34163236DDFC1BECF07E79CC6131273DB986CC9FBC72C4E172D8CAA71C830774` | Built by the local `./mvnw verify`; not deployed |
-| Corrected source | Current branch contains the nearest-first capacity reservation fix | Not deployed; build output is a local verification artifact, not a published candidate |
+| PostgreSQL | Isolated Neon schema-only child `acciora-acc045-bench-20261226`, database `acciora_bench` | Flyway 6; initially empty; no reset or deletion performed |
+| Redis | Co-located Redis was configured with namespace `acciora:acc045-bench-3ab5f47` | No deliberate flush; availability after sandbox restart is unverified |
+| Vercel | Production still targets Render; `perf/remediation-and-feasibility` Preview targets Altare | Preview-only branch override deployed; Production settings/deployment unchanged |
+| Candidate API | `https://acciora-api.go.altare.global` | Was public and ready before the recovery attempt; currently unavailable because the sandbox is stopped |
+| Candidate artifact | Previously deployed JAR SHA-256 `34163236ddfc1becf07e79cc6131273db986cc9fbc72c4e172d8caa71c830774` | Artifact presence is unverified after the sandbox restart |
+| Corrected source | Commit `3ab5f47` | Was deployed to the isolated candidate; candidate is currently offline |
 | Hosting cost | No purchase or plan upgrade made | Invoice/actual marginal cost: **NOT MEASURED** |
 
-Evaluation mode was previously turned off on the candidate. Enabling the unauthenticated evaluator actor endpoint on a public host is not part of this report; the endpoint must remain disabled unless it is enabled for a controlled isolated acceptance window and then verified disabled again. No evaluator access was claimed.
+At the last workload observation, evaluation mode was enabled only on the loopback-bound candidate; actor provisioning was exercised through a local SSH tunnel. The public hostname timed out after binding; no public evaluation route was used. The later bounded lifecycle diagnostic found that the supervisor did not start automatically with the sandbox; it was launched manually. After the owner selected public-demo mode, the candidate was restarted once with `SERVER_ADDRESS=0.0.0.0` and `EVAL_ENABLED=false`. Public readiness returned 200, protected diagnostics/metrics returned 401, and actor generation returned 404. This is an isolated candidate, not a production deployment or workload acceptance.
+
+The `perf/remediation-and-feasibility` Vercel Preview now has a branch-specific `VITE_API_BASE_URL` pointing to the candidate. Its redeployment (`f31HhipyzTAeLdwXqpjobbQHkuoN`) is Ready; preview registration reached Altare (`OPTIONS 200`, `POST 201`), an invalid login returned `401`, and a separate synthetic customer successfully signed in and loaded restaurant discovery (`GET 200`). One ₹10 synthetic order was created and retrieved (`POST 201`, detail `GET 200`); one valid signed test webhook returned `200 PROCESSED`, and the customer detail view subsequently showed `payment_status=PAID`. The order remains `PLACED`; restaurant acceptance and delivery were not attempted. Two synthetic `.invalid` customer accounts were created; no campaign workload was sent. The Production deployment remains on Render; its bundle was verified to contain `acciora-backend.onrender.com` and not the Altare hostname. No Production variable or deployment was changed.
+
+The supervisor/JVM pair remained up for about 15 minutes after the Preview CORS restart, with local and public readiness at 200 and no workload active. A later restart attempt exposed a boot-filesystem issue: the startup command ran, but `/opt/acciora` was absent and the sandbox stopped. The lock-guarded foreground command is saved in Altare startup settings, but it cannot start the app until runtime files are restored to a path verified to persist across sandbox starts. App and Redis data availability are currently unverified. No Neon reset or campaign workload occurred.
 
 ## Method and run controls
 
@@ -35,7 +48,7 @@ The official presets remain unchanged:
 
 The smaller workloads are planned with the same 100 riders, 10 restaurants, 100 customers, capacity 2, and a 120-second submission window (`arrivalRate = orders / 120`). This changes only order count and its rate; it does not reduce rider activity, endpoint polling, heartbeat deadlines, or integrity checks.
 
-No campaign run has a verified baseline, run ID, raw result, or candidate version. Runs are sequential by design and will not be backfilled with retry passes. Historical workload notes are retained only as context, not included in these aggregates.
+Two campaign workload reports and one pre-workload failure manifest have run IDs and candidate metadata; none is accepted. The smoke report is separate from the campaign. Runs are sequential by design and will not be backfilled with retry passes. Historical workload notes are retained only as context, not included in these aggregates.
 
 ### 120-second interpretation
 
@@ -45,31 +58,48 @@ No campaign run has a verified baseline, run ID, raw result, or candidate versio
 
 | Orders | Runs passed | Avg. delivered | Success rate | Avg. latency | p50 | p95 | p99 | Avg. RPS | Avg. requests | Avg. completion time |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 50 | NOT MEASURED (0/5 run) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| 50 | 0/5 accepted (2 workload failures; 1 pre-workload failure) | 50/50 in each of 2 workload attempts | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED | NOT AGGREGATED |
 | 100 | NOT MEASURED (0/5 run) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | 150 | NOT MEASURED (0/5 run) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | 200 | NOT MEASURED (0/5 run) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | 300 | NOT MEASURED (0/5 run) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 
-There are no pooled request observations for this campaign, so no aggregate percentiles or charts are available. Averages of run-level percentiles will not be represented as pooled percentiles.
+Two failed workload runs have request-level observations; no group aggregate or charts are reported from failed, incomplete repetitions. Averages of run-level percentiles will not be represented as pooled percentiles.
+
+### Bounded heartbeat/server-log correlation
+
+After the campaign was paused, timestamped diagnostic snapshots already present
+in the Altare application log were matched to each retained heartbeat-miss
+batch. In the first 50-order run, miss batches of 16, 5, and 9 riders aligned
+with Hikari states of 7/15, 12/15, and 15/15 active (the last with 4 pending),
+and database round trips of 25.68, 127.02, and 141.40 ms. The third run's
+23-rider miss batch aligned with Hikari 0/15 active and 29.01-ms database /
+5.78-ms Redis round trips. Simulator heartbeat start-delay p95 was 2.950 and
+2.797 seconds, with maxima of 4.151 and 4.905 seconds; overlapping heartbeat
+batches were recorded 3 and 1 times, respectively. This bounded correlation shows
+intermittent pool pressure but not a single explanation for all misses. The
+diagnostic samples are coarse snapshots, not per-request traces; server,
+network, and simulator queue contributions cannot be fully separated. No
+workload was run for this analysis. See
+[`docs/ROOT_CAUSE_ANALYSIS.md`](ROOT_CAUSE_ANALYSIS.md).
 
 ## Endpoint and infrastructure evidence
 
 | Evidence | Observed value | Scope and limitation |
 |---|---:|---|
-| HTTP endpoint-wise latency/counts | NOT MEASURED for this campaign | Existing simulator JSON files predate the requested matrix and lack request-level samples |
+| HTTP endpoint-wise latency/counts | Failed 50-order runs recorded 13,398 and 11,195 successful requests; zero failed requests | Raw run JSON files; not accepted campaign aggregates |
 | SSE establishment/event latency | NOT MEASURED | Simulator uses HTTP workflows and does not measure SSE separately |
-| External requests per order | NOT MEASURED | No campaign request totals; internal database and Redis operations are not external HTTP requests |
+| External requests per order | 267.96 and 223.9 in the two failed 50-order runs | Run-level totals / 50 orders; not an accepted aggregate. Internal database and Redis operations are not external HTTP requests |
 | Allocated CPU and memory | 1.25 CPU; 2 GiB cgroup memory limit | Previously read from the existing sandbox |
-| HikariCP active connections | 15/15 during a prior cold workload diagnostic | Previous candidate/build, not current code |
-| HikariCP pending connections | Peaks of 54–87 in prior diagnostics | Previous candidate/build; not a campaign average |
+| HikariCP active connections | Prior run peaked at 15/15; aligned samples in corrected 50-order runs ranged from 0/15 to 15/15 | Coarse snapshots near miss batches; not a per-request trace or pooled campaign statistic |
+| HikariCP pending connections | Peaks of 54–87 in prior diagnostics; corrected run 1 had 4 near its final miss batch | Coarse aligned snapshot, not a campaign average |
 | Hikari acquisition wait | Reached the configured 30-second timeout in a prior cold run | Previous candidate/build |
 | cgroup throttling | 134.8 seconds cumulative in one prior 150-second sample | Historical single observation; not average utilization |
 | Heap use | Approximately 1.2 GiB of 2 GiB in a prior diagnostic | Historical sample; no campaign GC/heap time series |
 | Redis latency | Prior timers approximately 5–20 ms | Historical observation; command volume, evictions, and memory not measured |
 | Shutdowns | Three prior platform-level sandbox stops; cause unconfirmed | No application exit in the captured supervisor evidence; not a controlled restart series |
-| Startup/readiness duration | NOT MEASURED for this campaign | No three-cycle controlled series |
-| PostgreSQL query counts/latency | NOT MEASURED for this campaign | Hikari queueing observed; no query-level profiler series |
+| Startup/readiness duration | One observed readiness after a cold application start; no controlled series | Multiple supervisor instances and startup retries were later found |
+| PostgreSQL query counts/latency | Query-level profiling NOT MEASURED; coarse database round-trip snapshots captured near miss batches | Corrected run samples ranged from 25.68–141.40 ms near run 1 misses and 29.01 ms near run 3 miss; not per-heartbeat attribution |
 
 The prior measurements point to HikariCP/PostgreSQL queueing under the cold submission ramp as a measured bottleneck in those runs. CPU throttling and Neon cold autoscaling were also observed. These are historical diagnostics, not a proven bottleneck ranking for the corrected candidate. Exact CPU averages/peaks, memory averages/peaks, GC pauses, PostgreSQL query totals, and Redis eviction/command counts are unavailable and are explicitly **NOT MEASURED**.
 
@@ -81,12 +111,12 @@ Local verification on 2026-12-26: in a detached worktree at pre-fix `7f5f4dd`, t
 |---|---|---|
 | Dispatch nearest-eligible behavior | PASS locally | Focused nearest-capacity and farther-rider tests pass; a valid recorded RED run against the pre-fix implementation was not established |
 | Capacity reservation under overlapping dispatch | PASS locally | Real PostgreSQL/Redis test with three overlapping jobs: two reservations on the nearest capacity-two rider, then one on the farther rider |
-| Deployed corrected candidate | NOT MEASURED | Corrected version has not been deployed |
-| Delivery completion on corrected candidate | NOT MEASURED | No current-version workload executed |
+| Deployed corrected candidate | DEPLOYED | Commit `3ab5f47`, verified JAR checksum above; health was verified locally through the SSH tunnel |
+| Delivery completion on corrected candidate | 50/50 in one failed campaign run; 10/10 smoke | Both completed delivery, but the campaign run failed its strict heartbeat-deadline gate |
 | Mandatory 200-order acceptance | NOT MEASURED | No five-run campaign |
-| 300-order evaluation acceptance | NOT MEASURED | No five-run campaign; evaluator access disabled |
+| 300-order evaluation acceptance | NOT MEASURED | No 300-order campaign; private evaluator access was used only for smoke/50-order run |
 | NFR compliance | NOT MEASURED | No current-version endpoint workload distribution |
-| Infrastructure stability | PARTIAL | Candidate was previously healthy when checked, but has unexplained historical platform stops |
+| Infrastructure stability | BLOCKED | Multiple supervisor/JVM instances were found; the sandbox stopped again after recovery and another workload attempt |
 | Highest consistently successful workload | NOT MEASURED | No valid repeated campaign results |
 | Highest mandatory-compliant workload | NOT MEASURED | No valid 200-order campaign |
 | Highest NFR-compliant workload | NOT MEASURED | No current-version NFR campaign |
@@ -103,7 +133,7 @@ Database query totals, Redis command totals, and event-to-SSE propagation requir
 ## Raw evidence and charts
 
 - Existing historical simulator reports are in [`simulator/reports/`](../simulator/reports/). They are not the 25-run campaign and must not be pooled with future results.
-- The current campaign has no raw run files. `benchmarks/results/README.md` records this explicitly.
+- The smoke and failed 50-order run are retained with manifests under `benchmarks/results/`; the smoke is not part of the 25-run matrix.
 - No charts are generated because there is no accepted campaign dataset. See `benchmarks/charts/README.md`.
 
 ## Reproduction and next steps
@@ -119,14 +149,15 @@ Run from `simulator/` after a corrected candidate is built, deployed, version-ve
 7. Execute one cold and four warm runs per size in ascending order. Do not overlap runs or replace a failed run. Verify integrity and backlog before proceeding.
 8. Aggregate pooled request observations (not means of percentile values), retain failed-run reliability, and add charts only from these measured results.
 
-Until clean actor/data isolation and authorized evaluator access are established on the existing candidate, do not begin the 25-run matrix. Do not reset Neon, flush Redis, delete old actors, migrate nodes, upgrade plans, or switch production routing to make the matrix appear clean.
+Do not continue the 25-run matrix while the existing sandbox is stopped or until stable operation is established. Do not reset Neon, flush Redis, delete old actors, migrate nodes, upgrade plans, or switch production routing to make the matrix appear clean.
 
 ## Known limitations and blockers
 
-- No supported per-run delete/reset or clean child-branch workflow has been verified for the shared candidate; existing backlog could contaminate all repetitions.
-- The public candidate evaluator actor endpoint is currently disabled. Enabling it exposes an unauthenticated actor-creation route, so the controlled isolation/security boundary must be established before use.
-- Corrected dispatch code is local and not deployed or tied to a published artifact.
+- Per-run cleanup is not implemented; the campaign database and Redis namespace contain smoke/failed-run workload history and must not be described as reset between runs.
+- A loopback-only evaluator provisioning window was verified, then evaluation was disabled before the listener became public. The current public-demo candidate returns readiness 200, keeps diagnostics protected (401), and does not register actor generation (404). It is running under a manually launched supervisor; sandbox-boot autostart and host stability remain unverified.
+- Two 50-order workload attempts missed 30 and 23 heartbeat deadlines; a third slot failed before workload execution when its SSH tunnel was down.
+- The sandbox stopped again after recovery and a further workload attempt; operational stability is not established.
 - GHCR publishing permission remains unresolved and PR #1 has a failed image-publish check.
-- Altare shutdown cause and supported automatic sandbox recovery remain unconfirmed.
+- Altare shutdown cause and supported automatic sandbox recovery remain unconfirmed; a manual sandbox start did not start the application supervisor.
 - Hikari/PostgreSQL cold-run contention was measured historically; no new benchmark comparison exists.
 - Production frontend routing still points to Render. No cutover was authorized or performed.
