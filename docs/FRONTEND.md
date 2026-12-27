@@ -1208,7 +1208,7 @@ Do not rely exclusively on mocked API responses.
 
 ## 22. Project status
 
-See [PLAN.md](PLAN.md) for implemented workflows and dated verification, rather than treating this design specification as a deployment status report.
+This document describes design requirements, not proof that every suggested interaction is deployed. [PLAN.md](PLAN.md) distinguishes implemented workflows from dated deployment verification. Optional generated OpenAPI types, advanced charts and further accessibility refinements remain design guidance, not acceptance claims.
 
 ---
 

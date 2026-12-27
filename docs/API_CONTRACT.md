@@ -874,11 +874,13 @@ Optional parameters:
 | payment_status | Filter by payment status |
 | from | Inclusive creation timestamp |
 | to | Inclusive creation timestamp |
-| sort | Approved sort field and direction |
+| sort | `created_at,asc` or `created_at,desc` (only approved field and directions) |
 
 Default ordering:
 
     created_at,desc
+
+For example, `GET /api/orders?sort=created_at%2Casc` lists oldest first within the caller's authorized scope. Unsupported fields or directions return `400 VALIDATION_ERROR`.
 
 Response:
 

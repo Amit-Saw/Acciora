@@ -50,14 +50,14 @@ Avoid both underengineering critical workflows and overengineering simple functi
 | Technology | Selected baseline |
 |---|---|
 | Java | 25 LTS |
-| Spring Boot | 4.1.4, provisional |
+| Spring Boot | 4.1.4 |
 | Spring Framework | Spring Boot managed |
 | Spring Security | Spring Boot managed |
 | Spring Data JPA | Spring Boot managed |
 | Hibernate | Spring Boot managed |
-| Spring AI | 2.0.4, provisional |
-| SpringDoc OpenAPI | 3.2.1, provisional |
-| Maven Wrapper | 3.9.16, provisional |
+| Spring AI | 2.0.4 |
+| SpringDoc OpenAPI | 3.2.1 |
+| Maven Wrapper | Committed wrapper (check `.mvn/wrapper/maven-wrapper.properties`) |
 | PostgreSQL | 17.x |
 | Redis | 8.2.x |
 | Flyway | Spring Boot managed |
@@ -76,7 +76,7 @@ Avoid both underengineering critical workflows and overengineering simple functi
 | npm | 11.x |
 | React | 19.x |
 | TypeScript | 5.9.x or verified compatible release |
-| Vite | 8.x, provisional |
+| Vite | 8.x |
 | Tailwind CSS | 4.x |
 | Leaflet | 1.9.x |
 | React Leaflet | 5.x |
@@ -106,23 +106,7 @@ Successful container execution must still be verified before declaring infrastru
 
 ### 3.4 Dependency Verification Gate
 
-The versions above are selected baselines, not proof of runtime compatibility.
-
-Before implementing application features:
-
-- Confirm exact artifacts exist in official repositories.
-- Verify Spring Boot and Spring AI compatibility.
-- Verify SpringDoc compatibility with the selected Spring Boot release.
-- Verify Java 25 compilation and test execution.
-- Verify JaCoCo supports Java 25 class files.
-- Verify Testcontainers can start PostgreSQL and Redis.
-- Verify frontend peer dependencies.
-- Verify the AI provider and configured model are accessible.
-- Execute a minimal backend startup and frontend build.
-
-Do not silently downgrade or replace major technologies.
-
-If an exact version is unavailable, select the nearest supported compatible release and document the reason.
+Versions here describe the repository baseline; `backend/pom.xml`, the Maven wrapper and `frontend/package-lock.json` contain the exact resolved versions. CI verifies Java, Maven, Testcontainers and frontend builds; access to a live AI provider and deployed behavior require separate verification. Do not silently downgrade or replace major technologies.
 
 ---
 
@@ -252,76 +236,9 @@ Avoid generic names such as Manager, Processor, Helper, Data, or Utils unless th
 
 ---
 
-## 6. SOLID Principles
+## 6. Design Principles
 
-Apply SOLID pragmatically rather than mechanically.
-
-### 6.1 Single Responsibility Principle
-
-A component should have one coherent reason to change.
-
-Examples:
-
-- OrderTransitionPolicy validates lifecycle transitions.
-- PaymentSignatureVerifier verifies webhook signatures.
-- RiderCandidateSelector selects eligible candidates.
-- EtaCalculator calculates delivery estimates.
-- DispatchWorker coordinates background processing.
-
-Do not combine HTTP handling, SQL queries, Redis commands, and business validation inside one class.
-
-### 6.2 Open/Closed Principle
-
-Introduce extension points when multiple implementations are genuinely required.
-
-Suitable examples:
-
-- Alternative dispatch ranking strategies.
-- AI provider adapters.
-- Configurable delay classification policies.
-
-Do not create strategy interfaces for every simple conditional statement.
-
-### 6.3 Liskov Substitution Principle
-
-Implementations of an interface must preserve its behavioral contract.
-
-A replacement location repository must preserve freshness and coordinate semantics.
-
-A replacement dispatch publisher must preserve documented delivery behavior.
-
-Do not create implementations that silently ignore required operations.
-
-### 6.4 Interface Segregation Principle
-
-Use narrowly scoped interfaces.
-
-Prefer:
-
-- RiderLocationReader.
-- RiderLocationWriter.
-- DispatchPublisher.
-
-Avoid a single infrastructure interface exposing every Redis operation.
-
-Consumers should depend only on operations they require.
-
-### 6.5 Dependency Inversion Principle
-
-Application workflows should depend on meaningful abstractions at external-system boundaries.
-
-Examples:
-
-- Clock.
-- RiderLocationStore.
-- DispatchMessagePublisher.
-- AiSupportGateway.
-
-Use constructor injection.
-
-Do not access static global service instances.
-
-Do not create interfaces for every concrete service solely to satisfy a design principle.
+Keep HTTP handling, business operations and persistence separate (see Section 5). Use constructor injection and narrow interfaces at genuine external-system boundaries, such as the location store or AI gateway. Introduce extension points only for actual alternative implementations. Replacements must preserve their contracts, including location freshness and dispatch delivery semantics. Avoid global service instances, broad infrastructure interfaces and interfaces created solely to satisfy a design principle.
 
 ---
 
@@ -995,20 +912,11 @@ npm test
 npm run build
 ```
 
-Define these scripts consistently in package.json.
+These scripts are defined in `frontend/package.json`.
 
 ### 17.3 Infrastructure
 
-```bash
-docker info
-docker compose config
-docker compose up -d
-docker compose ps
-```
-
-Inspect dependency health before starting integration tests.
-
-Do not remove unrelated Docker containers or images.
+Check Docker with `docker info`; backend integration tests start isolated PostgreSQL and Redis through Testcontainers. For optional local services, use `docker compose config` and `docker compose up -d` with the repository-root `compose.yaml` after checking the target. Do not remove unrelated containers or images.
 
 ---
 
@@ -1082,16 +990,7 @@ See the [deployment guide](../deployment/altare/README.md) for current operation
 
 ### 19.2 Deployment Sequence
 
-```mermaid
-flowchart LR
-    A[Verified code] --> B[Provision database and Redis]
-    B --> C[Configure backend environment]
-    C --> D[Deploy backend]
-    D --> E[Verify migrations and health]
-    E --> F[Deploy frontend]
-    F --> G[Run deployed smoke tests]
-    G --> H[Run evaluation simulator]
-```
+Use the [Altare deployment guide](../deployment/altare/README.md) for owner-approved changes. This document does not authorize provisioning, cutover or a remote simulator run.
 
 ### 19.3 Hosting Precautions
 

@@ -1849,7 +1849,7 @@ flowchart TD
     GH --> F
 ```
 
-Deployment observed on 2026-12-27:
+Deployment topology recorded on 2026-12-27 (not a current-health assertion):
 
 | Component | Hosting |
 |---|---|
@@ -1985,7 +1985,7 @@ Exact environment variable names belong to ENGINEERING.md.
 | SSE heartbeat | 15 seconds |
 | SSE timeout | 5 minutes |
 | Webhook timestamp tolerance | 300 seconds |
-| Database connection pool | 10 connections initially |
+| Database connection pool | 15 connections by default (`DB_POOL_MAX_SIZE`) |
 | AI provider timeout | 20 seconds |
 
 These are starting configurations.
