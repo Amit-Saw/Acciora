@@ -1619,10 +1619,17 @@ Provider selection remains subject to runtime compatibility and resource limits.
 | Resource | URL |
 |---|---|
 | Live frontend | https://acciora.vercel.app |
-| Backend API | https://acciora-backend.onrender.com |
+| Backend API (production) | https://acciora-backend.onrender.com |
 | OpenAPI documentation | https://acciora-backend.onrender.com/docs |
 | Health endpoint | https://acciora-backend.onrender.com/actuator/health |
+| Preferred backend candidate | https://acciora-api.go.altare.global (cutover prepared; production routing unchanged without owner authorization) |
 | GitHub repository | https://github.com/Amit-Saw/Acciora |
+
+The frontend uses the single build-time `VITE_API_BASE_URL` for both REST and
+SSE. Altare is prepared as the primary backend with Render as the manual
+standby; `DISPATCH_ENABLED=false` disables background dispatch/outbox work on
+the standby. See `deployment/altare/README.md` for the reversible
+cutover/rollback procedure.
 
 Deployment is not yet submission-ready: full role workflows and deployed workload
 verification remain. On free hosting, the backend spins down after 15 minutes idle

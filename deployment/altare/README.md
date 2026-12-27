@@ -201,6 +201,62 @@ in-flight Redis state before stopping either backend; do not delete candidate
 data. Existing browser bundles and sessions may continue targeting Altare
 until refreshed. Validate rollback and schema compatibility before cutover.
 
+## Altare primary with Render standby (prepared 2026-12-27)
+
+Target topology: Vercel frontend → **one** active backend. Altare is the
+preferred primary (`https://acciora-api.go.altare.global`); Render
+(`https://acciora-backend.onrender.com`) stays live as the manual rollback.
+There is no per-request fallback, round-robin or traffic splitting.
+
+Dispatch ownership uses `DISPATCH_ENABLED` (default `true`). Setting it to
+`false` disables the outbox publisher, stream consumer, recovery scheduler and
+offer-expiration scheduler, so a standby instance sharing the production
+database cannot consume dispatch work. Each deployment keeps its own Redis
+(Altare: local persistent Redis; Render: its managed Redis); only the active
+instance's workers run, so its Redis owns GEO/streams/SSE for live orders.
+PostgreSQL (Neon `acciora_submission`) holds durable orders, jobs, offers and
+assignments across a switch; Redis ephemeral state (rider locations, unread
+stream messages) does not transfer — riders re-ping within seconds and due
+jobs are reconciled from PostgreSQL by the new owner's recovery scheduler.
+Orders in flight at the switch moment may need rider location refresh before
+dispatch resumes; they are not deleted.
+
+Preparation state: Altare runs the current release against the isolated
+`acciora_bench` database and namespace `acciora:acc045-bench-3ab5f47` for
+testing. The recovery launcher accepts `--expected-database` (default
+`acciora_bench`) plus `RECOVERY_EXPECTED_DB_HOST`,
+`RECOVERY_EXPECTED_REDIS_NAMESPACE` and `RECOVERY_EXPECTED_JAR_SHA256`.
+
+Cutover (owner approval required, in order):
+
+1. Confirm Altare public readiness and deployed Git revision
+   (`BOOT-INF/classes/build-info.properties` → `git.revision` in the JAR).
+2. Stage Altare production config: submission database credentials/host,
+   `DISPATCH_ENABLED=true`, production CORS for the Vercel origin. Update the
+   Altare schedule to pass `--expected-database acciora_submission`, the
+   production DB host/namespace expectations and the new JAR SHA-256.
+3. On Render set `DISPATCH_ENABLED=false` and redeploy; confirm its readiness
+   stays UP and its application log shows no dispatch consumption. Account
+   for pending offers/jobs in the shared database before switching.
+4. In Vercel set Production `VITE_API_BASE_URL` to
+   `https://acciora-api.go.altare.global` and redeploy (build-time value).
+5. Verify browser REST + SSE hit Altare (not the SPA fallback) and run a
+   one-order smoke through delivery.
+
+Rollback (manual, reverse ownership transfer):
+
+1. Confirm Altare is actually unavailable or failing verification.
+2. Stop Altare dispatch ownership first (`DISPATCH_ENABLED=false` + restart,
+   or stop the app) so both workers never run against the shared database.
+3. On Render set `DISPATCH_ENABLED=true` and redeploy; let its recovery
+   scheduler re-signal due jobs from PostgreSQL. Riders must re-ping
+   locations; unread Altare stream messages are abandoned, not replayed.
+4. Set Vercel `VITE_API_BASE_URL` back to
+   `https://acciora-backend.onrender.com`, redeploy, verify login, dispatch
+   and SSE. Existing browser bundles keep targeting Altare until refreshed.
+   Tokens issued by Altare are not valid on Render unless `JWT_SECRET`
+   matches; evaluators regenerate actors after a switch.
+
 ## Limits found in the dashboard
 
 Free pool at provisioning: 4 GiB RAM, 125% CPU, 15 GiB disk, 1 app slot;
