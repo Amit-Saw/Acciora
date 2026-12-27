@@ -10,15 +10,17 @@ The subsequent single 100-order Altare workload failed: 71/100 delivered, 12,515
 
 The workload's 100 orders were created, paid, accepted, and marked ready; 72 were assigned/picked up, 71 delivered, 28 remained READY/PAID awaiting assignment, and one remained PICKED_UP/PAID. A separate read-only reconciliation included earlier records and found 89 DELIVERED/PAID, 1 PICKED_UP/PAID, 30 READY/PAID, and 100 earlier PLACED/PENDING orders, with no duplicate active assignments, capacity violations, rider-counter mismatches, or pending offers. Do not confuse these database-wide totals with the workload counts or reset unfinished state.
 
-A distinct 200-order workload had already failed on 2026-12-26 (154 delivered, 1 picked up, 45 ready, 9,961 HTTP 502s, and 105 heartbeat misses); details remain in the historical incident section of [ROOT_CAUSE_ANALYSIS.md](ROOT_CAUSE_ANALYSIS.md). No 200- or 300-order workload was run after the final Dec 27 100-order failure. Earlier 50-order ACC-045 candidate runs below concern a different isolated benchmark setup and are not pooled with these deployment results. No workload is accepted, and no capacity/NFR claim follows.
+A distinct 200-order workload had already failed on 2026-12-26 (154 delivered, 1 picked up, 45 ready, 9,961 HTTP 502s, and 105 heartbeat misses); details remain in the [historical incident evidence](../benchmarks/diagnostics/historical-incident-evidence.md). No 200- or 300-order workload was run after the final Dec 27 100-order failure. Earlier 50-order ACC-045 candidate runs below concern a different isolated benchmark setup and are not pooled with these deployment results. No workload is accepted, and no capacity/NFR claim follows.
 
 ## Historical isolated ACC-045 campaign details (2026-12-26)
 
 Historical isolated-candidate record: the corrected dispatch candidate was deployed to the existing Altare sandbox; all recorded workload runs used its loopback-only listener. A 10-order smoke delivered all orders with zero integrity violations. Two 50-order workload attempts each delivered all 50 orders with zero integrity violations and no HTTP failures, but missed 30 and 23 strict heartbeat deadlines respectively. A separate scheduled slot failed before actor provisioning because its SSH tunnel was down. No workload-size acceptance or NFR claim is made. The 25-run matrix remains incomplete.
 
-The campaign is blocked by strict heartbeat-deadline misses and repeated Altare sandbox stops. Multiple supervisor/JVM copies were found after the first workload run; after recovery and one additional workload run under a verified single supervisor/JVM, the sandbox stopped again. In a later bounded diagnostic on 2026-12-26, the sandbox was manually started and the existing supervisor was launched once; a separate SSH reconnect found one JVM and readiness HTTP 200. This verifies survival across SSH-session loss only, not sandbox restart recovery or host stability. No campaign workload was sent during this diagnostic, and no data was reset or deleted. See [`docs/ROOT_CAUSE_ANALYSIS.md`](ROOT_CAUSE_ANALYSIS.md).
+The campaign is blocked by strict heartbeat-deadline misses and repeated Altare sandbox stops. Multiple supervisor/JVM copies were found after the first workload run; after recovery and one additional workload run under a verified single supervisor/JVM, the sandbox stopped again. In a later bounded diagnostic on 2026-12-26, the sandbox was manually started and the existing supervisor was launched once; a separate SSH reconnect found one JVM and readiness HTTP 200. This verifies survival across SSH-session loss only, not sandbox restart recovery or host stability. No campaign workload was sent during this diagnostic, and no data was reset or deleted. See the [historical incident evidence](../benchmarks/diagnostics/historical-incident-evidence.md).
 
 ## Infrastructure and application version
+
+The following table and the immediately following deployment narrative describe the isolated candidate as observed on 2026-12-26, not the current production deployment. Later deployment observations appear in the latest acceptance sequence above.
 
 | Component | Verified configuration | Benchmark status |
 |---|---|---|
@@ -81,7 +83,7 @@ intermittent pool pressure but not a single explanation for all misses. The
 diagnostic samples are coarse snapshots, not per-request traces; server,
 network, and simulator queue contributions cannot be fully separated. No
 workload was run for this analysis. See
-[`docs/ROOT_CAUSE_ANALYSIS.md`](ROOT_CAUSE_ANALYSIS.md).
+[historical incident evidence](../benchmarks/diagnostics/historical-incident-evidence.md).
 
 ## Endpoint and infrastructure evidence
 
@@ -109,7 +111,7 @@ Local verification on 2026-12-26: in a detached worktree at pre-fix `7f5f4dd`, t
 
 | Classification | Current status | Evidence |
 |---|---|---|
-| Dispatch nearest-eligible behavior | PASS locally | Focused nearest-capacity and farther-rider tests pass; a valid recorded RED run against the pre-fix implementation was not established |
+| Dispatch nearest-eligible behavior | PASS locally | Focused nearest-capacity and farther-rider tests passed; the pre-fix test failure is recorded above |
 | Capacity reservation under overlapping dispatch | PASS locally | Real PostgreSQL/Redis test with three overlapping jobs: two reservations on the nearest capacity-two rider, then one on the farther rider |
 | Deployed corrected candidate | DEPLOYED | Commit `3ab5f47`, verified JAR checksum above; health was verified locally through the SSH tunnel |
 | Delivery completion on corrected candidate | 50/50 in one failed campaign run; 10/10 smoke | Both completed delivery, but the campaign run failed its strict heartbeat-deadline gate |
@@ -151,7 +153,9 @@ Run from `simulator/` after a corrected candidate is built, deployed, version-ve
 
 Do not continue the 25-run matrix while the existing sandbox is stopped or until stable operation is established. Do not reset Neon, flush Redis, delete old actors, migrate nodes, upgrade plans, or switch production routing to make the matrix appear clean.
 
-## Known limitations and blockers
+## Historical limitations and blockers (2026-12-26)
+
+The observations below belong to the isolated-candidate period. In particular, the production routing and registry statements were superseded by later events; see the latest acceptance sequence and [deployment guide](../deployment/altare/README.md).
 
 - Per-run cleanup is not implemented; the campaign database and Redis namespace contain smoke/failed-run workload history and must not be described as reset between runs.
 - A loopback-only evaluator provisioning window was verified, then evaluation was disabled before the listener became public. The current public-demo candidate returns readiness 200, keeps diagnostics protected (401), and does not register actor generation (404). It is running under a manually launched supervisor; sandbox-boot autostart and host stability remain unverified.

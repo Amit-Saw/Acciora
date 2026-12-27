@@ -5,6 +5,8 @@
 
 This document defines the external interface of Acciora.
 
+This is the contract specification, not a record that every endpoint and optional behavior has been verified in the live deployment. For dated verification and known discrepancies, see [PLAN.md](PLAN.md); the running service also exposes its generated OpenAPI documentation at `/docs`.
+
 All backend controllers, frontend API clients, integration tests, evaluation hooks, and simulator scripts must follow this contract.
 
 Related documents:

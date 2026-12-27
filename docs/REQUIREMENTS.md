@@ -5,6 +5,8 @@
 
 This document defines the authoritative functional and non-functional requirements for Acciora.
 
+The checklists below define acceptance criteria, not current verification results. See [PLAN.md](PLAN.md) for implemented features and dated evidence; this specification does not assert that every criterion has passed.
+
 It establishes:
 
 - Product objectives.

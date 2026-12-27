@@ -14,7 +14,7 @@ This document governs how Acciora is developed, maintained, tested, built, and d
 | ENGINEERING.md | Engineering standards and infrastructure |
 | TESTING.md | Testing strategy and quality verification |
 | FRONTEND.md | Frontend implementation |
-| PLAN.md | Implementation sequence and progress |
+| PLAN.md | Current status and future work |
 
 Do not duplicate requirements across documents.
 
@@ -98,7 +98,7 @@ Known development environment:
 - Docker Engine 27.4.0.
 - Docker Compose 2.31.0.
 - Git 2.47.0.
-- Maven Wrapper will be initialized with the backend.
+- The backend includes the Maven Wrapper.
 
 Docker Engine availability has been observed.
 
@@ -595,6 +595,7 @@ Use consistent names across:
 
 | Variable | Default |
 |---|---|
+| DISPATCH_ENABLED | true |
 | DISPATCH_RADIUS_KM | 5 |
 | DISPATCH_WORKER_CONCURRENCY | 4 |
 | DISPATCH_OFFER_TTL_SECONDS | 30 |
@@ -624,12 +625,12 @@ Mandatory evaluator timing requirements must not be changed merely to improve te
 | Variable | Purpose |
 |---|---|
 | VITE_API_BASE_URL | Backend base URL |
-| VITE_APP_NAME | Acciora |
-| VITE_LOCATION_INTERVAL_MS | Rider location update interval |
 
 All VITE-prefixed values are publicly visible.
 
 Never store secrets in frontend environment variables.
+
+For the local Vite development proxy, `VITE_DEV_API_TARGET` can override the default backend target `http://localhost:8080`; it is read by the Vite server configuration.
 
 ### 10.4 Runtime Profiles
 
@@ -793,7 +794,7 @@ Use load tests before claiming scalability.
 
 | Resource | Initial configuration |
 |---|---|
-| Database connection pool | 10 |
+| Database connection pool | 15 (configurable with `DB_POOL_MAX_SIZE`) |
 | Dispatch workers | 4 |
 | Outbox batch | 100 |
 | Redis stream read batch | 20 |
@@ -990,7 +991,7 @@ cd frontend
 npm ci
 npm run lint
 npm run typecheck
-npm run test:run
+npm test
 npm run build
 ```
 
@@ -1055,17 +1056,15 @@ Live AI and deployed smoke tests may run separately when credentials are availab
 
 ## 19. Deployment Architecture
 
-| Component | Initial provider |
+| Component | Deployment |
 |---|---|
 | Frontend | Vercel |
-| Backend | Render |
+| Primary backend and Redis | Altare native sandbox |
+| Standby backend | Render, manual rollback |
 | PostgreSQL | Neon |
-| Redis | Compatible managed Redis provider |
-| AI | Gemini through Spring AI |
+| AI | Configured Spring AI provider |
 
-These are proposed hosting selections.
-
-Verify provider compatibility, pricing, resource limits, and availability before deployment.
+See the [deployment guide](../deployment/altare/README.md) for current operational boundaries and dated verification. Render is not automatic failover; its inactive worker state must be verified.
 
 ### 19.1 Deployment Prerequisites
 
