@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -166,6 +167,47 @@ class OrderRetrievalIT extends IntegrationTestSupport {
 		mockMvc.perform(get("/api/orders").header("Authorization", "Bearer " + riderToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.orders.length()").value(0));
+	}
+
+	@Test
+	void shouldSortVisibleOrdersByCreationTimeAndPreserveDefault() throws Exception {
+		Order later = orderRepository.saveAndFlush(new Order(orderA.getCustomer(), orderA.getRestaurant(),
+				new BigDecimal("125.00"), "INR", 21.1502, 79.0921, "Later address"));
+		assertTrue(orderA.getCreatedAt().isBefore(later.getCreatedAt()),
+				"Test orders must have distinct creation times");
+		for (String sort : new String[] { null, "created_at,asc", "created_at,desc" }) {
+			var request = get("/api/orders").header("Authorization", "Bearer " + customerAToken);
+			if (sort != null) {
+				request.param("sort", sort);
+			}
+			String body = mockMvc.perform(request).andExpect(status().isOk())
+					.andReturn().getResponse().getContentAsString();
+			java.util.List<String> ids = JsonPath.read(body, "$.orders[*].id");
+			assertTrue(ids.size() == 2 && !ids.contains(orderB.getId().toString()),
+					"Sorting must not expose another customer's order");
+			assertTrue("created_at,asc".equals(sort)
+							? ids.equals(java.util.List.of(orderA.getId().toString(), later.getId().toString()))
+							: ids.equals(java.util.List.of(later.getId().toString(), orderA.getId().toString())),
+					"Unexpected order for sort=" + sort);
+		}
+	}
+
+	@Test
+	void shouldRejectUnsupportedSortFieldsAndDirections() throws Exception {
+		for (String sort : new String[] { "total,asc", "created_at,up", "createdAt,asc" }) {
+			mockMvc.perform(get("/api/orders").param("sort", sort)
+							.header("Authorization", "Bearer " + adminToken))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+		}
+	}
+
+	@Test
+	void shouldDocumentOrderSortInGeneratedOpenApi() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths['/api/orders'].get.parameters[?(@.name == 'sort')].name",
+						org.hamcrest.Matchers.hasItem("sort")));
 	}
 
 	@Test

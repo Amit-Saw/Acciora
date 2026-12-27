@@ -13,6 +13,7 @@ import com.acciora.order.domain.PaymentStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -85,8 +86,9 @@ public class OrderController {
 			@RequestParam(name = "payment_status", required = false) PaymentStatus paymentStatus,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+			@RequestParam(required = false) @Pattern(regexp = "created_at,(asc|desc)") String sort,
 			@AuthenticationPrincipal Jwt jwt) {
-		return orderQueryService.list(jwt, page, size, status, paymentStatus, from, to);
+		return orderQueryService.list(jwt, page, size, status, paymentStatus, from, to, sort);
 	}
 
 }

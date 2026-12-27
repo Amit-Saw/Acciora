@@ -47,9 +47,15 @@ public class OrderQueryService {
 
 	public OrderPageResponse list(Jwt jwt, int page, int size, OrderStatus status, PaymentStatus paymentStatus,
 			Instant from, Instant to) {
+		return list(jwt, page, size, status, paymentStatus, from, to, null);
+	}
+
+	public OrderPageResponse list(Jwt jwt, int page, int size, OrderStatus status, PaymentStatus paymentStatus,
+			Instant from, Instant to, String sort) {
 		Role role = Role.valueOf(jwt.getClaimAsString("role"));
 		UUID actorId = actorId(jwt);
-		Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+		Pageable pageable = PageRequest.of(page, size, Sort.by(
+				"created_at,asc".equals(sort) ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt"));
 
 		if (role == Role.RIDER) {
 			// Rider visibility requires an active assignment, introduced with dispatch.

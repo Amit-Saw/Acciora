@@ -3,31 +3,7 @@
 
 ## 1. Document Authority
 
-This document defines how Acciora's requirements are verified.
-
-It is the authoritative reference for:
-
-- Test-driven development.
-- Unit and integration testing.
-- API contract verification.
-- Concurrency testing.
-- Infrastructure failure testing.
-- Security testing.
-- Frontend testing.
-- Load testing.
-- Evaluation simulation.
-- Coverage requirements.
-- Requirement completion evidence.
-
-Business behavior originates from REQUIREMENTS.md.
-
-Technical implementation originates from ARCHITECTURE.md.
-
-External interfaces originate from API_CONTRACT.md.
-
-Engineering and Git policies originate from ENGINEERING.md.
-
-Do not modify business rules merely to simplify testing.
+This document defines verification strategy, scenario coverage and evidence for Acciora. Business rules, external interfaces and technical design remain authoritative in [REQUIREMENTS.md](REQUIREMENTS.md), [API_CONTRACT.md](API_CONTRACT.md) and [ARCHITECTURE.md](ARCHITECTURE.md); engineering and Git policy belongs to [ENGINEERING.md](ENGINEERING.md). Do not weaken a business rule to simplify testing.
 
 ---
 
@@ -1358,7 +1334,7 @@ Browser tests:
 npm run test:e2e
 ```
 
-`npm test` runs Vitest. The coverage command matches CI.
+`npm test` runs Vitest; the coverage command matches CI. `test:e2e` targets the deployed Vercel site unless `E2E_BASE_URL` is set; verify the target and obtain authorization before running it.
 
 ### 20.3 Simulator
 

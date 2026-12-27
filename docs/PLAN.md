@@ -4,6 +4,8 @@
 
 Acciora implements role-based access, idempotent orders and signed payments, asynchronous dispatch, capacity-safe assignments, rider location and offers, authenticated SSE tracking, approximate ETA, and AI support with authorized tools. The [README](../README.md) explains the workflow; the [requirements](REQUIREMENTS.md) and [API contract](API_CONTRACT.md) define the intended behavior.
 
+The order list now supports optional `sort=created_at,asc` or `sort=created_at,desc`, with descending as the default. Local PostgreSQL-backed integration tests verify ordering, rejected values and generated OpenAPI; this code change has not yet been verified on the deployed backend.
+
 ## Verification snapshot — 2026-12-27
 
 - CI passed for `main` commit `41c2f60`; Vercel listed that revision as a ready production deployment.
@@ -17,7 +19,6 @@ These observations are dated, not a guarantee of current service health. Do not 
 
 ## Future work
 
-- Review the contract for `GET /api/orders`: [API_CONTRACT.md](API_CONTRACT.md#810-list-orders) specifies an optional `sort` parameter, but the current `OrderController.list` declares no such parameter. Do not assume client-selected sorting is implemented; resolve the contract discrepancy separately.
 - Verify standby worker inactivity and recovery behavior before any owner-approved rollback.
 - Investigate the sandbox stop with provider-side evidence; run further capacity tests only on an explicitly approved, isolated target.
 - Consider traffic-aware ETA, checkout/refunds, scaling and automated failover as separate enhancements.
