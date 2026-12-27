@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.p12
+*.pfx
+*.key
 
 # Backend build output
 backend/target/
@@ -26,3 +30,22 @@ Thumbs.db
 # Logs and reports
 *.log
 simulator/reports/
+
+# Local runtime state, scratch files, and database/Redis dumps
+*.pid
+*.tmp
+*.temp
+*.swp
+*~
+*.dump
+*.sql.gz
+*.rdb
+*.aof
+appendonly.aof
+
+# Python tooling caches and environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/

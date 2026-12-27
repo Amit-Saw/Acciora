@@ -1,0 +1,16 @@
+Read-only authenticated GitHub browser check: 2026-12-26
+
+- Signed-in account displayed as Amit-Saw.
+- The account's Packages page (`https://github.com/Amit-Saw?tab=packages`)
+  displays "Get started with GitHub Packages" and no package entries.
+- The expected target's settings URL
+  (`https://github.com/users/Amit-Saw/packages/container/acciora-backend/settings`)
+  returns GitHub "Page not found".
+
+Conclusion:
+- `ghcr.io/amitsaw/acciora-backend` is not currently visible as an existing
+  package under this account; its package-level settings cannot be inspected.
+- This is consistent with the failed workflow never completing an initial
+  publication, but does not by itself explain why the first push failed. The
+  workflow's `GITHUB_TOKEN` has `packages: write`; no permission or package
+  settings were changed.

@@ -1,0 +1,19 @@
+Read-only access check: 2026-12-26
+
+- Current GitHub CLI account: Amit-Saw.
+- Current CLI token scopes reported by `gh auth status`: gist, read:org,
+  repo, workflow. No token value is retained.
+- `GET /user/packages?package_type=container&per_page=100` returned HTTP 403:
+  "You need at least read:packages scope to list packages."
+- The in-app browser's attempt to open the GHCR package settings redirected to
+  GitHub sign-in; no browser-authenticated package settings were available.
+- Repository Actions permissions API is readable and reports Actions enabled,
+  with default workflow permissions set to write. The workflow itself explicitly
+  declares `contents: read` and `packages: write`.
+
+Conclusion:
+- The actual container package's linkage and Actions access cannot be confirmed
+  with the currently authorized interfaces.
+- No token scope, workflow permission, package setting, or credential was
+  changed. Resolving the missing read scope requires an authorized GitHub
+  reauthorization; this diagnostic did not initiate one.
