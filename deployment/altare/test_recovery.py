@@ -9,6 +9,7 @@ from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location("recovery", pathlib.Path(__file__).with_name("recovery.py"))
 recovery = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(recovery)
+REAL_CHECK_DATABASE = recovery.check_database
 
 
 class ConfigTest(unittest.TestCase):
@@ -56,8 +57,29 @@ class RecoveryTest(unittest.TestCase):
         for p in self.mocks:
             self.addCleanup(p.stop)
 
-    def run_recovery(self):
-        return recovery.recover(self.home, "https://api.example.test", timeout=0)
+    def run_recovery(self, **kwargs):
+        return recovery.recover(self.home, "https://api.example.test", timeout=0, **kwargs)
+
+    def test_expected_database_is_passed_to_database_check(self):
+        self.assertTrue(self.run_recovery(expected_database="acciora_submission"))
+        self.mocked["check_database"].assert_called_once_with(
+            self.config, "acciora_submission")
+
+    def test_database_name_must_match_the_expected_one(self):
+        config = {**self.config,
+                  "DATABASE_URL": "jdbc:postgresql://db.example.test/acciora_submission"}
+        env = patch.dict("os.environ", {"RECOVERY_EXPECTED_DB_HOST": "db.example.test",
+                                        "RECOVERY_EXPECTED_REDIS_NAMESPACE": "acciora:test"})
+        env.start()
+        self.addCleanup(env.stop)
+        with patch.object(recovery.subprocess, "run") as run:
+            with self.assertRaises(recovery.RecoveryError):
+                REAL_CHECK_DATABASE(config, "acciora_bench")
+            run.assert_not_called()
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"acciora_submission\n"
+            REAL_CHECK_DATABASE(config, "acciora_submission")
+            run.assert_called_once()
 
     def test_missing_configuration_fails_before_dependencies(self):
         (self.home / ".env").unlink()

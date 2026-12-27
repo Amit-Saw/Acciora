@@ -28,6 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<git.revision>unknown</git.revision>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -144,6 +145,18 @@
 				<configuration>
 					<jvmArguments>-Duser.timezone=UTC</jvmArguments>
 				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+						<configuration>
+							<additionalProperties>
+								<git.revision>${git.revision}</git.revision>
+							</additionalProperties>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

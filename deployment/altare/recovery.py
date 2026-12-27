@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -63,14 +64,16 @@ def java_processes(home):
     return processes("java", home / "app.jar")
 
 
-def check_database(config):
+def check_database(config, expected_database="acciora_bench"):
+    if not re.fullmatch(r"[A-Za-z0-9_]+", expected_database or ""):
+        raise RecoveryError("invalid expected database name")
     required = ("DATABASE_URL", "DATABASE_USERNAME", "DATABASE_PASSWORD", "REDIS_NAMESPACE")
     if any(not config.get(key) for key in required):
         raise RecoveryError("required database or namespace configuration is missing")
     url = config["DATABASE_URL"].removeprefix("jdbc:")
     parsed = urlsplit(url)
-    if parsed.scheme not in ("postgresql", "postgres") or parsed.path != "/acciora_bench":
-        raise RecoveryError("database must be the isolated acciora_bench database")
+    if parsed.scheme not in ("postgresql", "postgres") or parsed.path != "/" + expected_database:
+        raise RecoveryError("database does not match the expected database")
     if parsed.username or parsed.password:
         raise RecoveryError("database URL must not embed credentials")
     expected_host = os.environ.get("RECOVERY_EXPECTED_DB_HOST")
@@ -87,7 +90,7 @@ def check_database(config):
                                 env=env, capture_output=True, timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RecoveryError("PostgreSQL connectivity check failed") from error
-    if result.returncode or result.stdout.decode().strip() != "acciora_bench":
+    if result.returncode or result.stdout.decode().strip() != expected_database:
         raise RecoveryError("PostgreSQL connectivity or database identity check failed")
 
 
@@ -167,7 +170,7 @@ def port_in_use(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def recover(home, public_url, timeout=180):
+def recover(home, public_url, timeout=180, expected_database="acciora_bench"):
     for name in (".env", "redis.pass", "app.jar", "redis-data"):
         if not (home / name).exists():
             raise RecoveryError(f"required path missing: {name}")
@@ -189,7 +192,7 @@ def recover(home, public_url, timeout=180):
         except BlockingIOError as error:
             raise RecoveryError("another recovery attempt holds the lock") from error
         config = read_config(home)
-        check_database(config)
+        check_database(config, expected_database)
         log("PostgreSQL identity and connectivity verified")
         redis_pids = redis_processes()
         if len(redis_pids) > 1:
@@ -226,11 +229,14 @@ def main():
     parser.add_argument("--home", type=Path, default=Path("/opt/acciora"))
     parser.add_argument("--public-url", required=True)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--expected-database", default="acciora_bench")
     args = parser.parse_args()
     if args.timeout < 1 or args.timeout > 600 or not args.public_url.startswith("https://"):
         parser.error("timeout must be 1-600 seconds and public URL must use HTTPS")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", args.expected_database):
+        parser.error("expected database must be a valid database name")
     try:
-        recover(args.home, args.public_url, args.timeout)
+        recover(args.home, args.public_url, args.timeout, args.expected_database)
     except (RecoveryError, OSError, UnicodeError) as error:
         log(f"recovery failed: {error}")
         return 1
